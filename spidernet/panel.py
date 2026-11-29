@@ -1,0 +1,302 @@
+"""
+Panel web de SPIDERNET. Corre SOLO en tu computadora (127.0.0.1) y abre el navegador.
+Cada inicio genera un token: otras páginas web no pueden mandarle órdenes.
+"""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import threading
+import time
+import webbrowser
+from dataclasses import asdict
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import datos, plataforma, reglas, router as rt, salud
+
+PUERTO = int(os.environ.get("SPIDERNET_PUERTO", "8877"))
+HTML = Path(__file__).resolve().parent / "web" / "panel.html"
+SCRIPT = Path(__file__).resolve().parent.parent / "spidernet.py"
+TOKEN = secrets.token_urlsafe(24)
+
+
+class Estado:
+    simulado = False
+    lock = threading.Lock()
+    router_lock = threading.Lock()
+    escaneo = None
+    sim = None
+    monitor_on = False
+    muestras: list = []
+
+
+def router():
+    cfg = datos.cargar()
+    if Estado.simulado:
+        if Estado.sim is None:
+            Estado.sim = rt.RouterSimulado(cfg)
+        return Estado.sim
+    if not datos.configurado(cfg):
+        raise ConnectionError("Primero conecta tu router en la pestaña Configuración.")
+    return rt.Router(cfg)
+
+
+def bucle_monitor():
+    cfg = datos.cargar()
+    datos.MONITOR.mkdir(parents=True, exist_ok=True)
+    ruta = datos.MONITOR / f"monitor_{datos.ahora()}.csv"
+    with ruta.open("w", encoding="utf-8") as f:
+        f.write("hora,router_ms,internet_ms,internet_jitter,perdida_pct,dns_ms\n")
+        while Estado.monitor_on:
+            g = plataforma.latencia_router(cfg["router_ip"], n=4)
+            i = plataforma.latencia("1.1.1.1", 443, n=4)
+            dns = plataforma.consulta_dns("1.1.1.1", "google.com")
+            m = {"t": datetime.now().strftime("%H:%M:%S"), "router": g.get("prom"), "internet": i.get("prom"),
+                 "jitter": i.get("jitter"), "perdida": i.get("perdida", 100), "dns": dns}
+            with Estado.lock:
+                Estado.muestras = (Estado.muestras + [m])[-720:]
+            f.write(f"{m['t']},{m['router'] or ''},{m['internet'] or ''},{m['jitter'] or ''},{m['perdida']},{dns or ''}\n")
+            f.flush()
+            for _ in range(4):
+                if not Estado.monitor_on:
+                    break
+                time.sleep(1)
+
+
+def api(ruta, d):
+    cfg = datos.cargar()
+
+    if ruta == "/api/estado":
+        llave = Path(cfg["ssh_key"] + ".pub")
+        return {"version": datos.VERSION, "simulado": Estado.simulado, "sistema": "Windows" if plataforma.ES_WIN else "macOS" if plataforma.ES_MAC else "otro",
+                "configurado": datos.configurado(cfg) or Estado.simulado,
+                "router_ip": cfg["router_ip"], "ssh_user": cfg["ssh_user"], "ssh_port": cfg["ssh_port"],
+                "plan_bajada_mbps": cfg["plan_bajada_mbps"], "plan_subida_mbps": cfg["plan_subida_mbps"],
+                "llave_publica": llave.read_text().strip() if llave.exists() else "",
+                "telegram": bool(cfg.get("telegram_token") and cfg.get("telegram_chat")),
+                "telegram_token_guardado": bool(cfg.get("telegram_token")),
+                "avisos_escritorio": cfg.get("avisos_escritorio", True), "wan_ip_esperada": cfg.get("wan_ip_esperada", ""),
+                "enlace_mesh": cfg.get("enlace_mesh") or {}, "ignorar": cfg.get("ignorar", []),
+                "revision_programada": plataforma.revision_programada(), "carpeta_datos": str(datos.CARPETA),
+                "historial_diag": reglas.historial_diagnosticos(), "velocidad": datos.leer_lineas(rt.VELOCIDAD, 14),
+                "salud": json.loads(salud.SALUD.read_text(encoding="utf-8")) if salud.SALUD.exists() else None,
+                "monitor": Estado.monitor_on}
+
+    if ruta == "/api/config":
+        for k in ("router_ip", "ssh_user"):
+            if d.get(k) is not None:
+                cfg[k] = str(d[k]).strip()
+        for k in ("ssh_port",):
+            if d.get(k):
+                cfg[k] = int(d[k])
+        for k in ("plan_bajada_mbps", "plan_subida_mbps"):
+            if d.get(k) is not None:
+                cfg[k] = float(d[k] or 0)
+        if "wan_ip_esperada" in d:
+            cfg["wan_ip_esperada"] = str(d["wan_ip_esperada"]).strip()
+        if "avisos_escritorio" in d:
+            cfg["avisos_escritorio"] = bool(d["avisos_escritorio"])
+        llave = Path(cfg["ssh_key"])
+        if not llave.exists():
+            llave.parent.mkdir(parents=True, exist_ok=True)
+            rc, _, err = plataforma.run(["ssh-keygen", "-t", "ed25519", "-f", str(llave), "-N", "", "-C", "spidernet"])
+            if rc != 0:
+                raise RuntimeError("No pude crear la llave SSH: " + err.strip()
+                                   + (" · En Windows instala 'Cliente OpenSSH' (Configuración → Aplicaciones → Características opcionales)." if plataforma.ES_WIN else ""))
+        datos.guardar(cfg)
+        pub = Path(str(llave) + ".pub").read_text().strip()
+        plataforma.copiar_al_portapapeles(pub)
+        return {"ok": True, "llave_publica": pub}
+
+    if ruta == "/api/probar":
+        r = router()
+        nv = r.nvram()
+        enlace = rt.detectar_enlace_mesh(r, nv) if not Estado.simulado else {}
+        if not Estado.simulado:
+            cfg["enlace_mesh"] = enlace
+            datos.guardar(cfg)
+        return {"ok": True, "modelo": nv.get("productid", "?").replace("_", " "), "nodos": [n["nombre"] for n in rt.nodos_mesh(nv).values()],
+                "enlace": enlace, "speedtest": r.tiene_speedtest(), "wan_ip": nv.get("wan0_ipaddr", ""),
+                "doble_nat": reglas.ip_privada(nv.get("wan0_ipaddr", ""))}
+
+    if ruta == "/api/diagnostico":
+        extra = None
+        if datos.configurado(cfg) and not Estado.simulado:
+            try:
+                extra = reglas.dns_proveedor(router().nvram())
+            except Exception:
+                extra = None
+        diag = reglas.diagnostico(cfg, extra, progreso=lambda *_: None)
+        return {"diag": diag, "historial": reglas.historial_diagnosticos()}
+
+    if ruta == "/api/router":
+        r = router()
+        with Estado.router_lock:
+            nv = r.nvram()
+            cl = r.clientes(nv)
+        return {"resumen": rt.resumen(nv), "clientes": sorted(cl, key=lambda x: (x["es_nodo"], x["rssi"] if x["rssi"] is not None else -999))}
+
+    if ruta == "/api/escanear":
+        r = router()
+        with Estado.router_lock:
+            nv = r.nvram()
+            Estado.escaneo = rt.analizar_canal_24(r.escanear_24(nv), rt.ssids_propios(nv))
+        return Estado.escaneo
+
+    if ruta in ("/api/recomendaciones", "/api/aplicar"):
+        r = router()
+        with Estado.router_lock:
+            nv = r.nvram()
+            cl = r.clientes(nv)
+            recs, notas = reglas.recomendar(nv, reglas.ultimo_diagnostico(), cfg, Estado.escaneo, cl)
+            if ruta == "/api/recomendaciones":
+                return {"recs": [asdict(x) for x in recs], "notas": notas, "hay_diagnostico": reglas.ultimo_diagnostico() is not None}
+            titulos = set(d.get("titulos") or [])
+            elegidas = [x for x in recs if x.titulo in titulos]
+            if not elegidas:
+                return {"ok": False, "error": "Las recomendaciones cambiaron; vuelve a analizar."}
+            fallidos, acciones = reglas.aplicar(r, nv, elegidas)
+        return {"ok": not fallidos, "fallidos": fallidos, "acciones": acciones, "aplicadas": [x.titulo for x in elegidas],
+                "protegido": any(x.accion == "wan" for x in elegidas)}
+
+    if ruta == "/api/reiniciar":
+        return {"ok": True, "mensaje": rt.reiniciar_servicios(router(), d.get("acciones") or [])}
+
+    if ruta == "/api/historial":
+        return [{"archivo": a.name, **c} for a, c in reglas.historial_cambios()]
+
+    if ruta == "/api/deshacer":
+        nombre = Path(str(d.get("archivo", ""))).name
+        archivo = datos.RESPALDOS / nombre
+        if not nombre.startswith("cambios_") or not archivo.exists():
+            return {"ok": False, "error": "Respaldo no encontrado."}
+        with Estado.router_lock:
+            acciones = reglas.deshacer(router(), archivo)
+        return {"ok": True, "acciones": acciones}
+
+    if ruta == "/api/velocidad_router":
+        with Estado.router_lock:
+            res = rt.speedtest_router(router())
+        return {"resultado": res, "historial": datos.leer_lineas(rt.VELOCIDAD, 14)}
+
+    if ruta == "/api/salud":
+        return salud.revisar() or {"problemas": []}
+
+    if ruta == "/api/revision":
+        ok, msg = plataforma.programar_revision(bool(d.get("activar")), SCRIPT)
+        return {"ok": ok, "mensaje": msg, "activa": plataforma.revision_programada()}
+
+    if ruta == "/api/telegram":
+        if d.get("token"):
+            cfg["telegram_token"] = str(d["token"]).strip()
+            cfg["telegram_chat"] = ""
+            datos.guardar(cfg)
+        tok = cfg.get("telegram_token")
+        if not tok:
+            return {"ok": False, "error": "Pega primero el token de tu bot."}
+        if d.get("accion") == "vincular":
+            r = plataforma.telegram(tok, "getUpdates") or {}
+            chats = [u.get("message", {}).get("chat", {}) for u in r.get("result", []) if u.get("message")]
+            if not r.get("ok"):
+                return {"ok": False, "error": "Telegram no aceptó el token. Revísalo."}
+            if not chats:
+                return {"ok": False, "error": "Aún no veo tu mensaje: abre tu bot en Telegram, mándale 'hola' y vuelve a intentar."}
+            cfg["telegram_chat"] = str(chats[-1]["id"])
+            datos.guardar(cfg)
+            salud.avisar(cfg, "✅ Avisos activados: aquí te avisaré si algo falla en tu red.")
+            return {"ok": True, "mensaje": f"Vinculado con {chats[-1].get('first_name') or 'tu chat'}. Te mandé un mensaje de prueba."}
+        if d.get("accion") == "quitar":
+            cfg["telegram_token"] = cfg["telegram_chat"] = ""
+            datos.guardar(cfg)
+            return {"ok": True, "mensaje": "Avisos por Telegram desactivados."}
+        return {"ok": True}
+
+    if ruta == "/api/probar_aviso":
+        salud.avisar(cfg, "🔔 Aviso de prueba: si lees esto, los avisos funcionan.")
+        return {"ok": True}
+
+    if ruta == "/api/ignorar":
+        mac = str(d.get("mac", "")).upper()
+        lista = set(cfg.get("ignorar", []))
+        (lista.add if d.get("ignorar") else lista.discard)(mac)
+        cfg["ignorar"] = sorted(lista)
+        datos.guardar(cfg)
+        return {"ok": True, "ignorar": cfg["ignorar"]}
+
+    if ruta == "/api/monitor/iniciar":
+        if not Estado.monitor_on:
+            Estado.monitor_on, Estado.muestras = True, []
+            threading.Thread(target=bucle_monitor, daemon=True).start()
+        return {"ok": True}
+    if ruta == "/api/monitor/detener":
+        Estado.monitor_on = False
+        return {"ok": True}
+    if ruta == "/api/monitor":
+        with Estado.lock:
+            return {"activo": Estado.monitor_on, "muestras": list(Estado.muestras)}
+
+    if ruta == "/api/salir":
+        Estado.monitor_on = False
+        threading.Timer(0.5, lambda: os._exit(0)).start()
+        return {"ok": True}
+    raise KeyError(ruta)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _host_ok(self):
+        return (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost")
+
+    def _enviar(self, code, cuerpo, tipo="application/json; charset=utf-8"):
+        b = cuerpo if isinstance(cuerpo, bytes) else json.dumps(cuerpo, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        if not self._host_ok():
+            return self._enviar(403, {"error": "host"})
+        if self.path in ("/", "/index.html"):
+            return self._enviar(200, HTML.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
+        if self.path == "/api/ping":
+            return self._enviar(200, {"ok": True, "app": "spidernet"})
+        self._enviar(404, {"error": "no existe"})
+
+    def do_POST(self):
+        if not self._host_ok() or self.headers.get("X-Panel-Token") != TOKEN:
+            return self._enviar(403, {"error": "No autorizado"})
+        largo = int(self.headers.get("Content-Length") or 0)
+        try:
+            d = json.loads(self.rfile.read(largo) or b"{}") if largo else {}
+            self._enviar(200, api(self.path, d))
+        except KeyError:
+            self._enviar(404, {"error": "no existe"})
+        except ConnectionError as e:
+            self._enviar(502, {"error": f"No pude conectar al router: {e}"})
+        except Exception as e:
+            self._enviar(500, {"error": f"{type(e).__name__}: {e}"})
+
+
+def iniciar(simulado=False, abrir=True):
+    Estado.simulado = simulado
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", PUERTO), Handler)
+    except OSError:
+        if abrir:                                   # ya hay un panel abierto: solo mostrarlo
+            webbrowser.open(f"http://127.0.0.1:{PUERTO}")
+        return
+    print(f"SPIDERNET en http://127.0.0.1:{PUERTO}{'  (SIMULADO)' if simulado else ''}  ·  Ctrl+C para salir")
+    if abrir:
+        threading.Timer(0.7, lambda: webbrowser.open(f"http://127.0.0.1:{PUERTO}")).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass

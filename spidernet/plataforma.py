@@ -1,0 +1,358 @@
+"""
+Todo lo que depende del sistema operativo (macOS / Windows) vive aquí, para que el resto
+del programa sea igual en ambos. Solo usa la biblioteca estándar de Python y herramientas
+que ya trae el sistema (ssh, curl, ping del sistema no: medimos latencia con TCP).
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+import re
+import shutil
+import socket
+import statistics
+import struct
+import subprocess
+import sys
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ES_WIN = sys.platform.startswith("win")
+ES_MAC = sys.platform == "darwin"
+SIN_VENTANA = 0x08000000 if ES_WIN else 0          # CREATE_NO_WINDOW: que no parpadeen consolas en Windows
+CODIFICACION = "oem" if ES_WIN else "utf-8"         # netsh/powershell escriben en la página de códigos OEM
+
+
+def run(cmd, timeout=60, entrada=None, env=None):
+    """Ejecuta un comando sin shell. Devuelve (código, salida, error); nunca lanza excepción."""
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=entrada,
+                           encoding=CODIFICACION, errors="replace", creationflags=SIN_VENTANA,
+                           env={**os.environ, **(env or {})})
+        return p.returncode, p.stdout or "", p.stderr or ""
+    except FileNotFoundError:
+        return 127, "", f"no se encontró el programa: {cmd[0]}"
+    except subprocess.TimeoutExpired:
+        return 124, "", "tiempo agotado"
+
+
+def powershell(script, timeout=60, env=None):
+    return run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-Command", script], timeout=timeout, env=env)
+
+
+def _sin_acentos(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+
+# ───────────────────────── red local ─────────────────────────
+def puerta_de_enlace():
+    """IP del router (puerta de enlace predeterminada) o None."""
+    if ES_MAC:
+        _, out, _ = run(["route", "-n", "get", "default"])
+        m = re.search(r"gateway:\s*([\d.]+)", out)
+        return m.group(1) if m else None
+    if ES_WIN:
+        _, out, _ = powershell("(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | "
+                               "Select-Object -First 1).NextHop")
+        m = re.search(r"\d+\.\d+\.\d+\.\d+", out)
+        return m.group(0) if m else None
+    _, out, _ = run(["ip", "route", "show", "default"])
+    m = re.search(r"via ([\d.]+)", out)
+    return m.group(1) if m else None
+
+
+def info_wifi():
+    """Banda, canal, señal (dBm) y tasa de enlace del WiFi de ESTE equipo. {} si va por cable."""
+    if ES_MAC:
+        _, out, _ = run(["system_profiler", "SPAirPortDataType"], timeout=40)
+        return parsear_wifi_mac(out)
+    if ES_WIN:
+        _, out, _ = run(["netsh", "wlan", "show", "interfaces"], timeout=20)
+        return parsear_wifi_windows(out)
+    return {}
+
+
+def parsear_wifi_mac(out):
+    blk = out.split("Current Network Information:", 1)
+    if len(blk) < 2:
+        return {}
+    b = blk[1].split("Other Local Wi-Fi Networks", 1)[0]
+    d = {}
+    for k, rx in {"phy": r"PHY Mode:\s*(\S+)", "canal": r"Channel:\s*(\d+)",
+                  "banda": r"Channel:\s*\d+\s*\((\d)", "ancho": r"Channel:.*?,\s*(\d+)MHz",
+                  "senal": r"Signal / Noise:\s*(-?\d+)", "tasa": r"Transmit Rate:\s*(\d+)"}.items():
+        m = re.search(rx, b)
+        if m:
+            d[k] = int(m.group(1)) if re.fullmatch(r"-?\d+", m.group(1)) else m.group(1)
+    if "banda" in d:
+        d["banda"] = {2: "2.4 GHz", 5: "5 GHz", 6: "6 GHz"}.get(d["banda"], str(d["banda"]))
+    return d
+
+
+def parsear_wifi_windows(out):
+    """netsh wlan show interfaces, en inglés o español (las etiquetas cambian con el idioma)."""
+    campos = {}
+    for linea in out.splitlines():
+        m = re.match(r"^\s*([^:]+?)\s*:\s*(.+?)\s*$", linea)
+        if m:
+            campos[_sin_acentos(m.group(1))] = m.group(2)
+    if not campos:
+        return {}
+    estado = next((v for k, v in campos.items() if k in ("state", "estado")), "")
+    if estado and _sin_acentos(estado) not in ("connected", "conectado"):
+        return {}
+    d = {}
+    for k, v in campos.items():
+        if k in ("channel", "canal"):
+            d["canal"] = int(re.sub(r"\D", "", v) or 0)
+        elif k in ("signal", "senal"):
+            pct = int(re.sub(r"\D", "", v) or 0)
+            d["senal"] = round(pct / 2 - 100)            # aproximación estándar % → dBm
+            d["senal_pct"] = pct
+        elif k in ("radio type", "tipo de radio"):
+            d["phy"] = v
+        elif k.startswith(("receive rate", "velocidad de recepcion")):
+            d["tasa"] = int(float(re.sub(r"[^\d.]", "", v) or 0))
+        elif k in ("band", "banda"):
+            d["banda"] = v.replace(",", ".")
+    if "banda" not in d and d.get("canal"):
+        d["banda"] = "2.4 GHz" if d["canal"] <= 14 else "5 GHz"
+    return d
+
+
+def latencia(host, puerto=443, n=10, timeout=2.0, pausa=0.15):
+    """Latencia por conexión TCP (no necesita permisos de administrador ni depende del idioma)."""
+    tiempos, fallos = [], 0
+    for _ in range(n):
+        t = time.perf_counter()
+        try:
+            with socket.create_connection((host, puerto), timeout=timeout):
+                tiempos.append((time.perf_counter() - t) * 1000)
+        except OSError:
+            fallos += 1
+        time.sleep(pausa)
+    if not tiempos:
+        return {"host": host, "perdida": 100.0}
+    return {"host": host, "perdida": round(fallos / n * 100, 1), "min": round(min(tiempos), 1),
+            "prom": round(statistics.mean(tiempos), 1), "max": round(max(tiempos), 1),
+            "jitter": round(statistics.pstdev(tiempos), 1)}
+
+
+def latencia_router(ip, n=10):
+    """Prueba los puertos típicos del router (SSH y web)."""
+    for puerto in (22, 80, 443, 8443):
+        r = latencia(ip, puerto, n=2, timeout=1.0, pausa=0)
+        if r.get("perdida", 100) < 100:
+            return latencia(ip, puerto, n=n)
+    return {"host": ip, "perdida": 100.0}
+
+
+def consulta_dns(servidor, dominio, timeout=2.0):
+    """Tiempo (ms) de una consulta DNS tipo A por UDP, armada a mano (sin dig/nslookup)."""
+    ident = random.randint(0, 65535)
+    pregunta = b"".join(bytes([len(p)]) + p.encode() for p in dominio.split(".")) + b"\x00"
+    paquete = struct.pack(">HHHHHH", ident, 0x0100, 1, 0, 0, 0) + pregunta + struct.pack(">HH", 1, 1)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(timeout)
+        t = time.perf_counter()
+        try:
+            s.sendto(paquete, (servidor, 53))
+            while True:
+                datos, _ = s.recvfrom(2048)
+                if len(datos) >= 2 and struct.unpack(">H", datos[:2])[0] == ident:
+                    return round((time.perf_counter() - t) * 1000, 1)
+        except OSError:
+            return None
+
+
+def contar_dispositivos():
+    """Equipos con dirección MAC en la tabla ARP (sin vacíos, broadcast ni multicast)."""
+    _, out, _ = run(["arp", "-a"], timeout=20)
+    ips = set()
+    for linea in out.splitlines():
+        ip = re.search(r"(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})", linea)
+        mac = re.search(r"\b([0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2}\b", linea)
+        if ip and mac and not mac.group(0).lower().replace("-", ":").startswith(("ff:ff:ff", "01:00:5e", "33:33")):
+            ips.add(ip.group(1))
+    return len(ips)
+
+
+# ───────────────────────── prueba de velocidad del equipo ─────────────────────────
+def curl_bin():
+    return shutil.which("curl.exe" if ES_WIN else "curl") or shutil.which("curl")
+
+
+def prueba_velocidad():
+    """Velocidad y latencia bajo carga desde ESTE equipo.
+    macOS: networkQuality (de Apple). Windows/otros: descarga y subida a Cloudflare con curl,
+    midiendo la latencia mientras la línea está llena (bufferbloat)."""
+    if ES_MAC and shutil.which("networkQuality"):
+        _, out, _ = run(["networkQuality", "-c"], timeout=120)
+        try:
+            d = json.loads(out)
+            rpm = d.get("responsiveness") or 0
+            base = d.get("base_rtt") or 0
+            cargada = 60000 / rpm if rpm else 0
+            return {"bajada_mbps": round(d.get("dl_throughput", 0) / 1e6, 1),
+                    "subida_mbps": round(d.get("ul_throughput", 0) / 1e6, 1),
+                    "rtt_base_ms": round(base, 1), "latencia_cargada_ms": round(cargada),
+                    "bufferbloat_ms": round(max(0, cargada - base)), "metodo": "networkQuality (Apple)"}
+        except ValueError:
+            pass
+    return _prueba_cloudflare()
+
+
+def _prueba_cloudflare(flujos=6, segundos=10):
+    curl = curl_bin()
+    if not curl:
+        return {}
+    base = latencia("speed.cloudflare.com", 443, n=6)
+    if base.get("perdida", 100) == 100:
+        return {}
+
+    def fase(subida):
+        bytes_tot, fin = [0], time.time() + segundos
+        cargadas = []
+
+        def un_flujo(_):
+            # pedazos de 25 MB repetidos hasta agotar el tiempo (Cloudflare limita descargas muy grandes)
+            while time.time() < fin - 0.5:
+                restante = max(1, int(fin - time.time()))
+                if subida:
+                    cmd = [curl, "-s", "-o", os.devnull, "-m", str(restante + 2), "-w", "%{size_upload}",
+                           "-X", "POST", "--data-binary", "@-", "https://speed.cloudflare.com/__up"]
+                    _, out, _ = run(cmd, timeout=restante + 6, entrada="0" * 25_000_000)
+                else:
+                    cmd = [curl, "-s", "-o", os.devnull, "-m", str(restante), "-w", "%{size_download}",
+                           "https://speed.cloudflare.com/__down?bytes=25000000"]
+                    _, out, _ = run(cmd, timeout=restante + 4)
+                try:
+                    n = int(float(out.strip() or 0))
+                except ValueError:
+                    n = 0
+                bytes_tot[0] += n
+                if n == 0:
+                    break
+
+        def medir_carga():
+            time.sleep(1.5)
+            while time.time() < fin - 1:
+                r = latencia("1.1.1.1", 443, n=1, pausa=0)
+                if r.get("prom"):
+                    cargadas.append(r["prom"])
+                time.sleep(0.4)
+
+        t0 = time.time()
+        with ThreadPoolExecutor(flujos + 1) as ex:
+            ex.submit(medir_carga)
+            list(ex.map(un_flujo, range(flujos)))
+        dur = max(time.time() - t0, 1)
+        return round(bytes_tot[0] * 8 / dur / 1e6, 1), cargadas
+
+    bajada, carga1 = fase(False)
+    subida, carga2 = fase(True)
+    cargas = carga1 + carga2
+    cargada = statistics.median(cargas) if cargas else base["prom"]
+    return {"bajada_mbps": bajada, "subida_mbps": subida, "rtt_base_ms": base["prom"],
+            "latencia_cargada_ms": round(cargada), "bufferbloat_ms": round(max(0, cargada - base["prom"])),
+            "metodo": "Cloudflare (curl)"}
+
+
+# ───────────────────────── notificaciones ─────────────────────────
+def notificar_escritorio(titulo, texto):
+    """Notificación del sistema (sin dependencias)."""
+    if ES_MAC:
+        run(["osascript", "-e", f"display notification {json.dumps(texto[:220])} with title {json.dumps(titulo)}"])
+    elif ES_WIN:
+        script = r"""
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+$x = $t.GetElementsByTagName('text')
+$x.Item(0).AppendChild($t.CreateTextNode($env:SN_TITULO)) > $null
+$x.Item(1).AppendChild($t.CreateTextNode($env:SN_TEXTO)) > $null
+$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($t))
+"""
+        powershell(script, env={"SN_TITULO": titulo, "SN_TEXTO": texto[:220]})
+
+
+def telegram(token, metodo, **datos):
+    """Llama a la API de Telegram con curl (evita problemas de certificados de algunas instalaciones de Python)."""
+    curl = curl_bin()
+    if not (curl and token):
+        return None
+    cmd = [curl, "-s", "-m", "20", f"https://api.telegram.org/bot{token}/{metodo}"]
+    for k, v in datos.items():
+        cmd += ["--data-urlencode", f"{k}={v}"]
+    _, out, _ = run(cmd, timeout=30)
+    try:
+        return json.loads(out)
+    except ValueError:
+        return None
+
+
+# ───────────────────────── tarea automática (cada 10 min) ─────────────────────────
+ETIQUETA = "com.guidatronics.spidernet"
+TAREA_WIN = "SPIDERNET"
+
+
+def _python_sin_ventana():
+    exe = Path(sys.executable)
+    if ES_WIN:
+        w = exe.with_name("pythonw.exe")
+        return str(w if w.exists() else exe)
+    return str(exe)
+
+
+def programar_revision(activar, script, minutos=10):
+    """Activa/desactiva la revisión automática: launchd en macOS, Programador de tareas en Windows."""
+    script = str(Path(script).resolve())
+    if ES_MAC:
+        plist = Path.home() / "Library" / "LaunchAgents" / f"{ETIQUETA}.plist"
+        uid = str(os.getuid())
+        run(["launchctl", "bootout", f"gui/{uid}/{ETIQUETA}"])
+        if not activar:
+            plist.unlink(missing_ok=True)
+            return True, "Revisión automática desactivada."
+        plist.parent.mkdir(parents=True, exist_ok=True)
+        plist.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>{ETIQUETA}</string>
+  <key>ProgramArguments</key><array><string>{_python_sin_ventana()}</string><string>{script}</string><string>salud</string></array>
+  <key>StartInterval</key><integer>{minutos * 60}</integer>
+  <key>RunAtLoad</key><true/>
+</dict></plist>
+""")
+        rc, _, err = run(["launchctl", "bootstrap", f"gui/{uid}", str(plist)])
+        return rc == 0, "Revisión automática activada (cada %d min)." % minutos if rc == 0 else err
+    if ES_WIN:
+        if not activar:
+            run(["schtasks", "/Delete", "/F", "/TN", TAREA_WIN])
+            return True, "Revisión automática desactivada."
+        tr = f'"{_python_sin_ventana()}" "{script}" salud'
+        rc, out, err = run(["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", str(minutos),
+                            "/TN", TAREA_WIN, "/TR", tr])
+        return rc == 0, "Revisión automática activada (cada %d min)." % minutos if rc == 0 else (err or out)
+    return False, "La revisión automática solo está disponible en macOS y Windows."
+
+
+def revision_programada():
+    if ES_MAC:
+        rc, _, _ = run(["launchctl", "print", f"gui/{os.getuid()}/{ETIQUETA}"])
+        return rc == 0
+    if ES_WIN:
+        rc, _, _ = run(["schtasks", "/Query", "/TN", TAREA_WIN])
+        return rc == 0
+    return False
+
+
+def copiar_al_portapapeles(texto):
+    if ES_MAC:
+        run(["pbcopy"], entrada=texto)
+    elif ES_WIN:
+        run(["clip"], entrada=texto)

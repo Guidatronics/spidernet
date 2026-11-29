@@ -1,0 +1,89 @@
+<p align="center">
+  <img src="assets/spidernet.png" width="120" alt="SPIDERNET logo">
+</p>
+
+<h1 align="center">SPIDERNET</h1>
+<p align="center"><b>Optimizer & watchdog for ASUS AiMesh home networks</b><br>
+by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automation</p>
+
+<p align="center">
+  <a href="README.es.md">🇲🇽 Leer en español</a> ·
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-supported-00ff66?style=flat-square">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows%2010%2F11-supported-00ff66?style=flat-square">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B-00ff66?style=flat-square">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-00ff66?style=flat-square">
+</p>
+
+<p align="center"><img src="docs/panel.jpg" width="820" alt="SPIDERNET panel"></p>
+
+> **Interface language:** Spanish (English UI is on the roadmap). The docs are bilingual.
+
+SPIDERNET is a hacker-terminal style web panel that runs **only on your computer** and:
+
+- 🩺 **Diagnoses** your connection: speed, latency **under load** (bufferbloat), Wi-Fi band/signal and the fastest DNS for you.
+- 📡 **Measures your real internet speed from the router itself** (Ookla speedtest built into many ASUS firmwares) — no Wi-Fi in the way.
+- 🛠️ **Recommends router settings** and applies them **only when you approve each one** — always with a full backup and one-click undo.
+- 🕸️ **Sees your whole AiMesh mesh**: every device, which node it uses, band and signal.
+- 🔔 **Watches your network 24/7** (every 10 min): internet, nodes, mesh backhaul, and your cameras/plugs with fixed IP. Alerts on **Telegram** and/or desktop notifications, nightly speed test and a **weekly report**.
+
+<p align="center"><img src="docs/equipos.jpg" width="820" alt="Whole-mesh device view"></p>
+
+## ✅ Requirements
+
+| | |
+|---|---|
+| Computer | **macOS 11+** or **Windows 10/11** |
+| Router | **ASUS** with official firmware (Asuswrt / 3.0.0.4 / 3.0.0.6) or **Asuswrt-Merlin**, with SSH. AiMesh nodes supported. Best on Broadcom-based models (RT-AX/GT-AX/ZenWiFi XT/ET…) |
+| Python | 3.9+ (the installer helps you get it) — no extra packages |
+
+## 🚀 Install (3 steps)
+
+1. Download the latest **ZIP** from [Releases](../../releases) and unzip it.
+2. Double-click the installer:
+   - **macOS:** `instalar_mac.command` (if macOS blocks it: right-click → Open → Open)
+   - **Windows:** `instalar_windows.bat` (if SmartScreen appears: More info → Run anyway)
+3. The panel opens in your browser. Follow the **5 setup steps** (≈3 minutes):
+   1. Your data: router user (not the password) and your plan's speed.
+   2. Enable SSH on the router (*Administration → System*: SSH **LAN only**, password login **No**) and paste the key SPIDERNET generated.
+   3. Test the connection — it detects your mesh automatically.
+   4. *(Optional)* Alerts on Telegram: create a bot with @BotFather, paste the token, press *link*.
+   5. *(Optional)* Turn on the 24/7 watchdog.
+
+A **SPIDERNET** shortcut is created on your desktop. Want to look around first? Run `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) to use a **fake router**.
+
+## 🛡️ Safety first
+
+SPIDERNET changes the settings of the device your whole home depends on, so it is conservative by design:
+
+- **Nothing is applied without your confirmation**, and every recommendation explains *why* and its *risk*.
+- **Full backup** of the router configuration before every change, and **one-click undo** (History tab).
+- **Internet (WAN) changes are protected by a watchdog that runs on the router**: if there is no internet after ~2 minutes, it rolls back by itself — even if your computer is off.
+- It **never** sets a static WAN IP (many ISP modems only give internet to IPs they hand out).
+- SSH key login only, **LAN only**. SPIDERNET never asks for or stores your router password.
+- The panel listens only on `127.0.0.1` and uses a per-session token, so websites can't send it commands.
+- Your data (config, backups, reports) lives in `~/.spidernet` on your computer — never in this folder, never uploaded anywhere. Telegram is optional and only gets the alert texts.
+
+## 🔧 What it can tune
+
+20 MHz on 2.4 GHz · fixed least-crowded 2.4 GHz channel (scans your neighbours, ignoring your own networks) · 160 MHz on 5 GHz · beamforming · OFDMA · WMM · roaming assistant (careful with far-away cameras) · WPA2/WPA3 mixed mode · disable WPS · hardware NAT acceleration · weekly scheduled reboot · adaptive QoS sized to your plan (only if bufferbloat is detected) · faster DNS (only if clearly faster than your ISP's). The mesh backhaul between nodes is never touched.
+
+Plus advice it can't apply for you: double NAT (and how to fix it with your modem's DMZ/bridge mode), weak node uplinks, node placement, AirDrop/Handoff latency spikes on Macs.
+
+## ❓ FAQ
+
+- **Does it work with other brands?** Not yet: it relies on ASUS's `nvram` over SSH.
+- **Does it need to stay open?** No. The 24/7 watchdog runs on its own (launchd on macOS, Task Scheduler on Windows). The computer must be on.
+- **Uninstall:** run `desinstalar_mac.command` / `desinstalar_windows.bat`. Your data stays in `~/.spidernet` (delete it if you want). You can then disable SSH on the router.
+
+## 🗺️ Roadmap
+
+English UI · Linux · more router brands (OpenWrt) · graphs of the nightly speed history · per-device traffic.
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome — especially test reports with different ASUS models and Windows setups. Please never paste your `~/.spidernet` files or router backups in an issue: they contain your Wi-Fi passwords.
+
+## 📜 License
+
+[MIT](LICENSE) © 2026 Francisco Guida ([Guidatronics](https://github.com/Guidatronics)). The Guidatronics name and logo are not covered by the license.
+ASUS, ROG, AiMesh and ZenWiFi are trademarks of ASUSTeK Computer Inc. — this project is independent and not affiliated with ASUS.

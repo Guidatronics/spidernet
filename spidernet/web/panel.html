@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPIDERNET // net-ops</title>
+<style>
+  :root{
+    --bg:#030806; --panel:#071209; --line:#0f3a1d; --line2:#1c6b37;
+    --g:#00ff66; --g2:#39ff88; --gd:#1f9a4a; --gm:#5fae7a; --txt:#b9ffd0;
+    --cy:#22e3ee; --warn:#ffb020; --bad:#ff4d5e;
+    --mono:"SF Mono",ui-monospace,Menlo,"JetBrains Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.55 var(--mono);display:grid;grid-template-columns:230px 1fr;grid-template-rows:auto 1fr auto;min-height:100vh;letter-spacing:.01em}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(0deg,#0000 0 2px,#00ff6608 2px 3px)}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+    background:radial-gradient(ellipse at center,#0000 55%,#000a 100%),
+      linear-gradient(#0f3a1d22 1px,#0000 1px) 0 0/100% 28px,linear-gradient(90deg,#0f3a1d22 1px,#0000 1px) 0 0/28px 100%}
+  ::selection{background:var(--g);color:#000}
+  a{color:var(--cy)}
+
+  header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:10px 20px;border-bottom:1px solid var(--line2);background:linear-gradient(#08180d,#040a06)}
+  .logo{font-weight:800;font-size:16px;color:var(--g);text-shadow:0 0 8px #00ff6680;letter-spacing:.08em}
+  .logo span{color:var(--cy)}
+  .stat{display:flex;gap:18px;font-size:12px;color:var(--gm);flex-wrap:wrap}
+  .stat b{color:var(--g);font-weight:600}
+
+  nav{border-right:1px solid var(--line2);padding:16px 10px;display:flex;flex-direction:column;gap:2px;background:#040b07}
+  nav .h{color:var(--gd);font-size:11px;margin:0 8px 10px}
+  nav button{all:unset;cursor:pointer;padding:7px 10px;color:var(--gm);border:1px solid transparent;white-space:pre}
+  nav button::before{content:"  "}
+  nav button:hover{color:var(--g);border-color:var(--line)}
+  nav button.on{color:#000;background:var(--g);font-weight:700}
+  nav button.on::before{content:"> "}
+  nav .pie{margin-top:auto;padding:8px;font-size:11px;color:var(--gd)}
+
+  main{padding:22px 28px 30px;max-width:1150px;width:100%}
+  .vista{display:none}.vista.on{display:block;animation:in .25s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(4px)}}
+  .prompt{color:var(--gm);margin:0 0 2px}
+  .prompt .u{color:var(--g)} .prompt .p{color:var(--cy)}
+  .cursor{display:inline-block;width:8px;height:15px;background:var(--g);vertical-align:-2px;margin-left:3px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  h2{margin:0 0 4px;font-size:20px;color:var(--g);text-shadow:0 0 10px #00ff6655;letter-spacing:.06em;text-transform:uppercase}
+  .sub{color:var(--gm);margin:0 0 22px}
+  .sub::before{content:"// "}
+
+  .card{position:relative;border:1px solid var(--line2);background:var(--panel);padding:22px 18px 16px;margin:0 0 20px;box-shadow:inset 0 0 30px #00ff660a}
+  .card[data-t]::before{content:"[ " attr(data-t) " ]";position:absolute;top:-10px;left:12px;background:var(--bg);padding:0 6px;color:var(--g);font-weight:700;font-size:12px;letter-spacing:.08em}
+  .card::after{content:"";position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-right:2px solid var(--g);border-bottom:2px solid var(--g)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+  .tile{border:1px solid var(--line2);background:var(--panel);padding:10px 14px;position:relative}
+  .tile::before{content:"";position:absolute;left:-1px;top:-1px;width:10px;height:10px;border-left:2px solid var(--g);border-top:2px solid var(--g)}
+  .tile .k{color:var(--gd);font-size:11px;letter-spacing:.1em}
+  .tile .k::before{content:"> "}
+  .tile .v{font-size:26px;font-weight:700;color:var(--g);text-shadow:0 0 10px #00ff6650;font-variant-numeric:tabular-nums}
+  .tile .v small{font-size:12px;color:var(--gm);font-weight:400;text-shadow:none}
+  .tile .n{font-size:11px;color:var(--gm)}
+  .barra{font-size:12px;color:var(--g);white-space:nowrap;overflow:hidden}
+  .barra i{font-style:normal;color:var(--line2)}
+
+  .fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .btn{all:unset;cursor:pointer;color:var(--g);border:1px solid var(--g);padding:7px 12px;font-weight:700;letter-spacing:.05em;display:inline-flex;gap:6px;align-items:center;text-transform:uppercase;font-size:12px;transition:.12s;white-space:nowrap}
+  .btn::before{content:"["} .btn::after{content:"]"}
+  .btn:hover{background:var(--g);color:#000;box-shadow:0 0 14px #00ff6670}
+  .btn.sec{color:var(--gm);border-color:var(--line2)} .btn.sec:hover{background:var(--gm);color:#000}
+  .btn.peligro{color:var(--bad);border-color:var(--bad)} .btn.peligro:hover{background:var(--bad);color:#000}
+  .btn[disabled]{opacity:.35;pointer-events:none}
+
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{text-align:left;color:var(--gd);font-weight:600;font-size:11px;letter-spacing:.08em;padding:6px 8px;border-bottom:1px dashed var(--line2);text-transform:uppercase}
+  td{padding:7px 8px;border-bottom:1px dashed var(--line)}
+  tr:last-child td{border-bottom:0}
+  tr:hover td{background:#00ff6608}
+  .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+  .pill::before{content:"["}.pill::after{content:"]"}
+  .p-ok{color:var(--g)} .p-warn{color:var(--warn)} .p-bad{color:var(--bad)} .p-mut{color:var(--gm)}
+  .ok{color:var(--g)} .warn{color:var(--warn)} .bad{color:var(--bad)} .mut{color:var(--gm)}
+
+  .rec{display:flex;gap:12px;padding:12px 0;border-bottom:1px dashed var(--line)} .rec:last-child{border:0}
+  .rec input{appearance:none;-webkit-appearance:none;margin:1px 0 0;flex:none;cursor:pointer;font:700 13px var(--mono);border:0;background:none}
+  .rec input::before{content:"[ ]";color:var(--gm)} .rec input:checked::before{content:"[x]";color:var(--g);text-shadow:0 0 6px #00ff66}
+  .rec .t{font-weight:700;color:var(--g2)} .rec .p{color:var(--gm);margin:2px 0 6px}
+  .rec code{font:12px var(--mono);color:var(--cy);border:1px solid var(--line);padding:1px 6px;margin:0 6px 4px 0;display:inline-block}
+  .nota{padding:6px 0 6px 12px;border-left:2px solid var(--cy);margin:8px 0;color:var(--txt)}
+  .nota::before{content:"! ";color:var(--cy);font-weight:700}
+
+  label{display:block;color:var(--gd);font-size:11px;letter-spacing:.08em;margin-bottom:4px}
+  input[type=text],input[type=number]{width:100%;background:#020503;color:var(--g);border:1px solid var(--line2);padding:8px 10px;font:inherit;caret-color:var(--g);outline:none}
+  input[type=text]:focus,input[type=number]:focus{border-color:var(--g);box-shadow:0 0 10px #00ff6640}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+  .llave{font:12px var(--mono);background:#020503;border:1px dashed var(--line2);padding:10px;word-break:break-all;margin:8px 0;color:var(--cy)}
+  ol{padding-left:22px} ol li{margin-bottom:6px} ol li::marker{color:var(--g)}
+  .spin::before{content:"|";display:inline-block;animation:spin .6s steps(1) infinite}
+  @keyframes spin{0%{content:"|"}25%{content:"/"}50%{content:"-"}75%{content:"\\"}}
+  .chart{width:100%;height:240px;display:block}
+  .banner{border:1px solid var(--warn);color:var(--warn);padding:10px 14px;margin-bottom:20px;background:#ffb02008}
+  .banner::before{content:"[!] ";font-weight:700}
+  .vacio{color:var(--gm);padding:10px 0}
+  .vacio::before{content:"$ ";color:var(--gd)}
+
+  footer{grid-column:1/-1;border-top:1px solid var(--line2);background:#020604;height:110px;overflow:auto;padding:0 20px 6px;font-size:12px}
+  footer .h{color:var(--gd);position:sticky;top:0;background:#020604;padding:6px 0 2px}
+  footer .l{color:var(--gm)} footer .l b{color:var(--gd);font-weight:400}
+  footer .l.ok{color:var(--g)} footer .l.bad{color:var(--bad)} footer .l.warn{color:var(--warn)}
+
+  dialog{background:var(--panel);color:var(--txt);border:1px solid var(--g);padding:0;max-width:540px;width:92%;box-shadow:0 0 40px #00ff6630;font:inherit}
+  dialog::backdrop{background:#000c}
+  dialog .bar{display:flex;justify-content:space-between;background:var(--g);color:#000;padding:4px 10px;font-weight:800;letter-spacing:.06em;font-size:12px}
+  dialog .cuerpo{padding:16px 20px 18px}
+  dialog ul{padding-left:18px} dialog li::marker{content:"> ";color:var(--g)}
+
+  #boot{position:fixed;inset:0;background:var(--bg);z-index:60;padding:40px 48px;color:var(--g);font-size:14px;cursor:pointer;transition:opacity .4s;overflow:hidden}
+  #boot pre{margin:0 0 18px;font:min(11px,1.15vw)/1.15 var(--mono);color:var(--g);text-shadow:0 0 8px #00ff6680}
+  #boot .warn{color:var(--warn)} #boot .bad{color:var(--bad)}
+  #boot.fuera{opacity:0;pointer-events:none}
+  /* marca Guidatronics */
+  :root{--gt-cy:#00ff66; --gt-or:#b9ffd0}
+  #boot #titulo-app{margin:0 0 6px;font-size:min(13px,1.35vw)}
+  .sub-app{color:var(--gm);font-size:min(12px,1.2vw);margin:0 0 18px 4px}
+  .firma{display:flex;align-items:center;gap:10px;margin:0 0 22px 4px;color:var(--gd);font-size:12px;letter-spacing:.06em}
+  .firma b{color:var(--gm)}
+  #boot .firma pre{margin:0;font:3px/1 var(--mono);letter-spacing:0;opacity:.85}
+  .logo{display:flex;align-items:center;gap:10px}
+  .gt-mini svg{height:26px;width:auto;display:block;filter:drop-shadow(0 0 4px #00ff6680)}
+  .logo .by{font-size:10px;color:var(--gt-or);letter-spacing:.14em;font-weight:700;text-shadow:none}
+  .creditos{margin-top:34px;padding-top:14px;border-top:1px dashed var(--line2);font-size:11px;color:var(--gd);line-height:1.7;display:flex;gap:16px;align-items:flex-start}
+  .creditos .gt-mini svg{height:38px;opacity:.95}
+  .creditos b{color:var(--gm)} .creditos a{color:var(--gt-cy);text-decoration:none} .creditos a:hover{text-decoration:underline}
+  .creditos .or{color:var(--gt-or)}
+  #toast{position:fixed;bottom:124px;right:20px;background:#020604;border:1px solid var(--g);padding:10px 14px;max-width:420px;display:none;z-index:40;box-shadow:0 0 20px #00ff6630}
+  #toast::before{content:"> ";color:var(--g)}
+  @media (max-width:760px){body{grid-template-columns:1fr} nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line2)} nav .pie,nav .h{display:none} main{padding:18px}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="boot" onclick="cerrarBoot()">
+<pre id="titulo-app"></pre>
+<div class="sub-app">N E T - O P S &nbsp;·&nbsp; A S U S &nbsp; A i M e s h</div>
+<div class="firma"><pre id="logo-px"></pre><span>by <b>GUIDATRONICS</b> · dev + automation</span></div>
+<div id="boot-l"></div></div>
+
+<header>
+  <div class="logo"><span class="gt-mini"></span><span>SPIDER<span>NET</span> // NET-OPS</span><span class="by">by GUIDATRONICS</span></div>
+  <div class="stat"><span>ESTADO: <b id="h-est">…</b></span><span>ROUTER: <b id="h-ip">…</b></span><span>PLAN: <b id="h-plan">…</b></span><span id="h-reloj"></span></div>
+</header>
+
+<nav>
+  <div class="h">// MÓDULOS</div>
+  <button data-v="inicio" class="on">inicio</button>
+  <button data-v="router">router_y_equipos</button>
+  <button data-v="optimizar">optimizar</button>
+  <button data-v="monitor">monitor_en_vivo</button>
+  <button data-v="historial">historial</button>
+  <button data-v="config">configuracion</button>
+  <div class="pie"><div id="modo"></div><br><button class="btn sec" style="font-size:11px;padding:5px 8px" onclick="salir()">salir</button></div>
+</nav>
+
+<main>
+<section class="vista on" id="v-inicio">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./estado_internet.sh<span class="cursor"></span></p>
+  <h2>Estado de tu internet</h2>
+  <p class="sub">medido desde esta computadora · diagnostica antes y después de optimizar para comparar</p>
+  <div id="aviso-config"></div>
+  <div class="grid" id="tiles"></div>
+  <div class="card" data-t="DIAGNOSTICO_COMPLETO">
+    <div class="fila" style="justify-content:space-between">
+      <span class="mut">velocidad · latencia bajo carga · wifi · dns — tarda ≈45 s</span>
+      <button class="btn" id="b-diag" onclick="diagnosticar()">ejecutar diagnóstico</button>
+    </div>
+  </div>
+  <div class="card" data-t="SALUD_DE_LA_RED">
+    <div class="fila" style="justify-content:space-between;margin-bottom:6px"><span class="mut">lo que revisa la vigilancia automática (actívala en configuración)</span><button class="btn sec" id="b-salud" onclick="revisarSalud()">revisar ahora</button></div>
+    <div id="salud"></div>
+  </div>
+  <div class="card" data-t="VELOCIDAD_REAL // DESDE_EL_ROUTER">
+    <div class="fila" style="justify-content:space-between;margin-bottom:8px">
+      <span class="mut">speedtest de Ookla corriendo en el propio router: mide tu internet sin el WiFi de por medio · ≈30 s · automática cada noche 3:00 am</span>
+      <button class="btn" id="b-vel" onclick="velocidadRouter()">medir velocidad real</button>
+    </div>
+    <div id="vel"></div>
+  </div>
+  <div class="card" id="c-dns" data-t="BENCHMARK_DNS" style="display:none"><table id="t-dns"></table></div>
+  <div class="creditos">
+    <span class="gt-mini"></span>
+    <div>
+      <b>SPIDERNET v<span id="ver"></span></b> · optimizador y vigía para redes ASUS AiMesh · creado por <b>Francisco Guida</b> · <span class="or">Guidatronics — dev + automation</span> · <a href="https://github.com/Guidatronics/spidernet" target="_blank" rel="noopener">github.com/Guidatronics/spidernet</a><br>
+      © 2026 Francisco Guida (Guidatronics). Software libre bajo licencia MIT: puedes usarlo, modificarlo y compartirlo manteniendo este aviso de autoría (ver LICENSE). Se entrega "tal cual", sin garantía.<br>
+      Usa: Python y su biblioteca estándar (PSF License) · ssh/ssh-keygen y curl del sistema · networkQuality (macOS) · speedtest de Ookla incluido en el firmware ASUS · API de Telegram (opcional).<br>
+      ASUS, ROG, AiMesh y ZenWiFi son marcas de ASUSTeK Computer Inc. Este proyecto es independiente: no está afiliado ni respaldado por ASUS.
+    </div>
+  </div>
+</section>
+
+<section class="vista" id="v-router">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ssh router "nvram show"<span class="cursor"></span></p>
+  <h2>Router y equipos</h2>
+  <p class="sub">configuración de tu router ASUS y los equipos de toda la malla AiMesh</p>
+  <div class="card" data-t="CONFIG_ACTUAL"><div class="fila" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sec" onclick="cargarRouter()">actualizar</button></div><div id="r-resumen" class="vacio">pulsa ACTUALIZAR para leer el router</div></div>
+  <div class="card" data-t="EQUIPOS_DE_LA_RED"><p class="mut" style="margin-top:0">// todos los nodos · ordenados de peor a mejor señal · 🔕 = no avisar si este equipo se desconecta (útil si lo apagas a propósito)</p><div id="r-clientes"></div></div>
+</section>
+
+<section class="vista" id="v-optimizar">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./optimizar.sh --preguntar-cada-cambio<span class="cursor"></span></p>
+  <h2>Optimizar</h2>
+  <p class="sub">marca lo que quieras aplicar · respaldo automático antes de cada cambio · todo se puede deshacer</p>
+  <div class="card" data-t="ESCANER_CANALES_2.4GHZ">
+    <div class="fila" style="justify-content:space-between">
+      <span class="mut" id="esc-txt">opcional: busca el canal con menos interferencia de tus vecinos (corta el wifi 2.4 GHz ~5 s)</span>
+      <button class="btn sec" id="b-esc" onclick="escanear()">escanear canales</button>
+    </div>
+  </div>
+  <div class="card" data-t="RECOMENDACIONES">
+    <div class="fila" style="justify-content:flex-end;margin-bottom:6px">
+      <button class="btn sec" id="b-recs" onclick="cargarRecs()">analizar router</button><button class="btn" id="b-aplicar" onclick="confirmarAplicar()" disabled>aplicar seleccionadas</button>
+    </div>
+    <div id="recs" class="vacio">pulsa ANALIZAR ROUTER</div>
+  </div>
+  <div class="card" id="c-notas" data-t="AVISOS" style="display:none"><div id="notas"></div></div>
+</section>
+
+<section class="vista" id="v-monitor">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ watch -n 5 ping router internet<span class="cursor"></span></p>
+  <h2>Monitor en vivo</h2>
+  <p class="sub">latencia al router y a internet cada 5 s · detecta cortes y lentitud a ciertas horas</p>
+  <div class="grid" id="m-tiles"></div>
+  <div class="card" data-t="LATENCIA_MS">
+    <div class="fila" style="justify-content:space-between;margin-bottom:10px">
+      <div class="fila"><span class="pill p-mut" id="m-estado">detenido</span>
+        <span class="mut" style="font-size:12px"><span class="ok">━━</span> internet &nbsp; <span style="color:var(--cy)">━━</span> router &nbsp; <span class="bad">▮</span> pérdida</span></div>
+      <button class="btn" id="b-mon" onclick="toggleMonitor()">iniciar</button>
+    </div>
+    <svg class="chart" id="m-chart" viewBox="0 0 1000 240" preserveAspectRatio="none"></svg>
+  </div>
+</section>
+
+<section class="vista" id="v-historial">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ cat historial.log<span class="cursor"></span></p>
+  <h2>Historial</h2>
+  <p class="sub">diagnósticos y cambios aplicados al router</p>
+  <div class="card" data-t="DIAGNOSTICOS"><div id="h-diag"></div></div>
+  <div class="card" data-t="CAMBIOS_APLICADOS"><div id="h-cambios"></div></div>
+</section>
+
+<section class="vista" id="v-config">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./configurar.sh<span class="cursor"></span></p>
+  <h2>Configuración</h2>
+  <p class="sub">5 pasos · conexión por llave SSH: SPIDERNET nunca pide ni guarda la contraseña de tu router</p>
+  <div class="card" data-t="PASO_1 // TUS_DATOS">
+    <div class="form">
+      <div><label>ip del router (detectada)</label><input type="text" id="f-ip"></div>
+      <div><label>usuario administrador del router</label><input type="text" id="f-user" placeholder="admin"></div>
+      <div><label>puerto ssh</label><input type="number" id="f-port"></div>
+      <div><label>bajada contratada (Mbps)</label><input type="number" id="f-down" placeholder="ej. 500"></div>
+      <div><label>subida contratada (Mbps)</label><input type="number" id="f-up" placeholder="ej. 50"></div>
+    </div>
+    <p class="mut" style="margin-top:0">// el usuario es el mismo con el que entras a la web del router (no la contraseña). El plan sale en tu recibo.</p>
+    <div class="fila"><button class="btn" onclick="guardarConfig()">guardar y crear llave</button></div>
+  </div>
+  <div class="card" id="c-llave" data-t="PASO_2 // ACTIVAR_SSH_EN_EL_ROUTER" style="display:none">
+    <ol>
+      <li>Abre <b id="l-url"></b> e inicia sesión <span class="mut">(botón “abrir router”)</span>.</li>
+      <li>Ve a <b>Administración → Sistema</b> <span class="mut">(Administration → System)</span>.</li>
+      <li><b>Habilitar SSH:</b> “Solo LAN” <span class="mut">(LAN only)</span>. <b>Inicio de sesión con contraseña:</b> “No”.</li>
+      <li>En <b>Claves autorizadas</b> <span class="mut">(Authorized Keys)</span> pega esta llave (ya está copiada) y pulsa <b>Aplicar</b>:</li>
+    </ol>
+    <div class="llave" id="l-llave"></div>
+    <div class="fila"><button class="btn sec" onclick="copiar()">copiar llave</button><button class="btn sec" onclick="abrirRouter()">abrir router</button></div>
+  </div>
+  <div class="card" data-t="PASO_3 // PROBAR_CONEXION">
+    <div class="fila"><button class="btn" onclick="probar()">probar conexión</button><span id="probar-res" class="mut">// conecta, detecta tu malla AiMesh y aprende cómo se enlazan tus nodos</span></div>
+    <div id="probar-det" style="margin-top:10px"></div>
+  </div>
+  <div class="card" data-t="PASO_4 // AVISOS">
+    <label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--txt)"><input type="checkbox" id="f-escritorio" onchange="guardarAvisos()" style="width:auto"> notificaciones en esta computadora</label>
+    <p style="margin:14px 0 6px"><b>Telegram (opcional)</b> <span class="mut">— avisos en tu celular aunque no estés en casa</span></p>
+    <ol class="mut" style="margin-top:0">
+      <li>En Telegram abre <b>@BotFather</b>, envía <b>/newbot</b> y ponle un nombre. Te dará un <b>token</b>.</li>
+      <li>Pega el token aquí abajo y pulsa <b>guardar token</b>.</li>
+      <li>Abre tu bot nuevo, mándale <b>hola</b> y pulsa <b>vincular</b>.</li>
+    </ol>
+    <div class="fila"><input type="text" id="f-tg" placeholder="123456789:ABC…" style="max-width:360px"><button class="btn sec" onclick="telegramGuardar()">guardar token</button><button class="btn sec" onclick="telegramAccion('vincular')">vincular</button><button class="btn sec" onclick="probarAviso()">aviso de prueba</button><span id="tg-estado" class="mut"></span></div>
+  </div>
+  <div class="card" data-t="PASO_5 // REVISION_AUTOMATICA">
+    <p style="margin-top:0">Cada 10 min revisa internet, nodos y equipos con IP fija; cada noche (3 am) mide la velocidad real; los lunes manda un reporte. <span class="mut">Funciona aunque el panel esté cerrado (la computadora debe estar encendida).</span></p>
+    <div class="fila"><button class="btn" id="b-rev" onclick="toggleRevision()">activar</button><span id="rev-estado" class="mut"></span></div>
+    <div class="form" style="margin-top:14px"><div><label>ip esperada del router (solo si usas dmz en el módem)</label><input type="text" id="f-wanip" placeholder="opcional" onchange="guardarWanIp()"></div></div>
+    <p class="mut" style="margin:0">// tus datos (configuración, respaldos, reportes) se guardan en <span id="carpeta"></span></p>
+  </div>
+</section>
+</main>
+
+<footer id="log"><div class="h">// REGISTRO_DE_ACTIVIDAD</div></footer>
+<div id="toast"></div>
+<dialog id="dlg"><div class="bar"><span id="dlg-t"></span><span>× _ □</span></div><div class="cuerpo"><div id="dlg-c"></div><div class="fila" style="justify-content:flex-end;margin-top:16px" id="dlg-b"></div></div></dialog>
+
+<script>
+const TOKEN = "__TOKEN__";
+let estado = {}, recsActuales = [], monTimer = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, d=0) => v == null ? "—" : Number(v).toFixed(d);
+const hora = () => new Date().toLocaleTimeString("es-MX", {hour12:false});
+const barra = (pct, n=20) => { const f = Math.max(0, Math.min(n, Math.round(pct / 100 * n))); return `[${"█".repeat(f)}<i>${"░".repeat(n - f)}</i>]`; };
+
+function log(msg, tipo="") {
+  const d = document.createElement("div"); d.className = "l " + tipo;
+  d.innerHTML = `<b>[${hora()}]</b> ${esc(msg)}`; const f = $("#log"); f.appendChild(d); f.scrollTop = f.scrollHeight;
+}
+async function post(ruta, datos={}) {
+  const r = await fetch(ruta, {method:"POST", headers:{"Content-Type":"application/json","X-Panel-Token":TOKEN}, body:JSON.stringify(datos)});
+  const j = await r.json().catch(() => ({error:"Respuesta inválida"}));
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, tipo="") {
+  const t = $("#toast"); t.innerHTML = `<span class="${tipo}">${esc(msg)}</span>`; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 6000); log(msg, tipo);
+}
+async function ocupado(btn, fn) {
+  const txt = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span> procesando`;
+  try { return await fn(); } catch (e) { toast(e.message, "bad"); } finally { btn.disabled = false; btn.innerHTML = txt; }
+}
+function dialogo(titulo, html, botones) {
+  $("#dlg-t").textContent = titulo; $("#dlg-c").innerHTML = html; const b = $("#dlg-b"); b.innerHTML = "";
+  botones.forEach(([txt, cls, fn]) => { const e = document.createElement("button"); e.className = "btn " + cls; e.textContent = txt;
+    e.onclick = async () => { if (fn) await fn(e); else $("#dlg").close(); }; b.appendChild(e); });
+  $("#dlg").showModal();
+}
+
+// ── marca Guidatronics (logo pixel art: C=cian, D=cian oscuro, O=naranja, X=centro de la llave)
+const LOGO_GT = [   // logo Guidatronics (44×44 pixeles)
+  "...................CCCCCC...................",
+  "...................CCCCCC...................",
+  "...................CCCCCC...................",
+  "....................CCCC....................",
+  "................CCCCCCCCCCCC................",
+  ".......CC.....CCCCCCCCCCCCCCCC.....CC.......",
+  "......CCCC..CCCCCCCCCCCCCCCCCCCC..CCCC......",
+  ".....CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.....",
+  ".....CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.....",
+  "......CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC......",
+  ".......CCCCCCCCCCCC.........................",
+  ".......CCCCCCCCCC...........................",
+  "......CCCCCCCCC.............................",
+  "......CCCCCCCC..............................",
+  ".....CCCCCCCC...............................",
+  ".....CCCCCCC................................",
+  "....CCCCCCCC................................",
+  "....CCCCCCC.................................",
+  "....CCCCCCC.................................",
+  "CCC.CCCCCC............O.....................",
+  "CCCCCCCCCC..........OOOOO...................",
+  "CCCCCCCCCC.........OOOOOOO..................",
+  "CCCCCCCCCC.........OOO.OOOOOOOOOOOOOOOOO....",
+  "CCCCCCCCCC........OOO...OOOOOOOOOOOOOOOOCCCC",
+  "CCC.CCCCCC.........OOO.OOOOOOOOOOOOOOOOO.CCC",
+  "....CCCCCCC........OOOOOOOOOOOOOOOOOOOOO....",
+  "....CCCCCCC.........OOOOO........CCCCCCC....",
+  "....CCCCCCCC..........O.........CCCCCCCC....",
+  ".....CCCCCCC....................CCCCCCC.....",
+  ".....CCCCCCCC..................CCCCCCCC.....",
+  "......CCCCCCCC................CCCCCCCC......",
+  "......CCCCCCCCC..............CCCCCCCCC......",
+  ".......CCCCCCCCCC..........CCCCCCCCCC.......",
+  ".......CCCCCCCCCCCC......CCCCCCCCCCCC.......",
+  "......CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC......",
+  ".....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.....",
+  ".....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.....",
+  "......DDDD..DDDDDDDDDDDDDDDDDDDD..DDDD......",
+  ".......DD.....DDDDDDDDDDDDDDDD.....DD.......",
+  "................DDDDDDDDDDDD................",
+  "....................DDDD....................",
+  "...................DDDDDD...................",
+  "...................DDDDDD...................",
+  "...................DDDDDD...................",
+];
+const COL_GT = {C: "#00ff66", D: "#1f9a4a", O: "#d4ffe2"};   // verde del panel; la llave en verde claro
+function logoASCII() {   // medios bloques: cada carácter dibuja 2 pixeles (arriba ▀ / abajo ▄)
+  const out = [];
+  for (let y = 0; y < LOGO_GT.length; y += 2) {
+    let l = "";
+    for (let x = 0; x < LOGO_GT[y].length; x++) {
+      const a = COL_GT[LOGO_GT[y][x]], b = COL_GT[(LOGO_GT[y + 1] || "")[x]];
+      if (!a && !b) l += " ";
+      else if (a && b) l += a === b ? `<span style="color:${a}">█</span>` : `<span style="color:${a};background:${b}">▀</span>`;
+      else l += `<span style="color:${a || b}">${a ? "▀" : "▄"}</span>`;
+    }
+    out.push(l);
+  }
+  return out.join("\n");
+}
+function logoSVG() {
+  let r = ""; LOGO_GT.forEach((f, y) => [...f].forEach((p, x) => { if (COL_GT[p]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${COL_GT[p]}"/>`; }));
+  return `<svg viewBox="0 0 ${LOGO_GT[0].length} ${LOGO_GT.length}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="Guidatronics">${r}</svg>`;
+}
+const FUENTE = {   // tipografía "ANSI Shadow"
+  G: [" ██████╗ ", "██╔════╝ ", "██║  ███╗", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
+  U: ["██╗   ██╗", "██║   ██║", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
+  I: ["██╗", "██║", "██║", "██║", "██║", "╚═╝"],
+  D: ["██████╗ ", "██╔══██╗", "██║  ██║", "██║  ██║", "██████╔╝", "╚═════╝ "],
+  A: [" █████╗ ", "██╔══██╗", "███████║", "██╔══██║", "██║  ██║", "╚═╝  ╚═╝"],
+  T: ["████████╗", "╚══██╔══╝", "   ██║   ", "   ██║   ", "   ██║   ", "   ╚═╝   "],
+  R: ["██████╗ ", "██╔══██╗", "██████╔╝", "██╔══██╗", "██║  ██║", "╚═╝  ╚═╝"],
+  O: [" ██████╗ ", "██╔═══██╗", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
+  N: ["███╗   ██╗", "████╗  ██║", "██╔██╗ ██║", "██║╚██╗██║", "██║ ╚████║", "╚═╝  ╚═══╝"],
+  C: [" ██████╗", "██╔════╝", "██║     ", "██║     ", "╚██████╗", " ╚═════╝"],
+  S: ["███████╗", "██╔════╝", "███████╗", "╚════██║", "███████║", "╚══════╝"],
+  P: ["██████╗ ", "██╔══██╗", "██████╔╝", "██╔═══╝ ", "██║     ", "╚═╝     "],
+  E: ["███████╗", "██╔════╝", "█████╗  ", "██╔══╝  ", "███████╗", "╚══════╝"],
+};
+const textoASCII = t => [0, 1, 2, 3, 4, 5].map(i => [...t].map(c => FUENTE[c][i]).join("")).join("\n");
+$("#logo-px").innerHTML = logoASCII();
+$("#titulo-app").textContent = textoASCII("SPIDERNET");
+document.querySelectorAll(".gt-mini").forEach(e => e.innerHTML = logoSVG());
+
+// ── arranque
+function cerrarBoot() { $("#boot").classList.add("fuera"); }
+async function arranque() {
+  const l = $("#boot-l"); const linea = (t, c="") => { const d = document.createElement("div"); d.className = c; d.textContent = t; l.appendChild(d); };
+  for (const t of ["> cargando módulos de diagnóstico ... [OK]", "> abriendo canal local seguro ... [OK]", "> leyendo configuración ..."]) {
+    linea(t); await new Promise(z => setTimeout(z, 150)); }
+  try { await cargarEstado();
+    linea(`> router ${estado.router_ip} · ${estado.configurado ? "llave SSH configurada [OK]" : "sin configurar [!]"}`, estado.configurado ? "" : "warn");
+    linea(`> modo ${estado.simulado ? "SIMULADO" : "REAL"} · sistema listo_`);
+    log(`sesión iniciada · router ${estado.router_ip} · modo ${estado.simulado ? "simulado" : "real"}`, "ok");
+  } catch (e) { linea("> error: " + e.message, "bad"); }
+  setTimeout(cerrarBoot, 1600);
+}
+
+document.querySelectorAll("nav button[data-v]").forEach(b => b.onclick = () => ir(b.dataset.v));
+function ir(v) {
+  document.querySelectorAll("nav button[data-v]").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
+  if (v === "historial") cargarHistorial();
+}
+setInterval(() => $("#h-reloj").textContent = hora(), 1000);
+
+async function cargarEstado() {
+  estado = await post("/api/estado");
+  $("#modo").innerHTML = estado.simulado ? '<span class="pill p-warn">modo simulado</span>' : '<span class="pill p-ok">modo real</span>';
+  $("#h-est").textContent = estado.configurado ? "CONECTADO" : "SIN CONFIGURAR"; $("#h-est").className = estado.configurado ? "" : "warn";
+  $("#h-ip").textContent = estado.router_ip;
+  $("#h-plan").textContent = estado.plan_bajada_mbps ? `${estado.plan_bajada_mbps}/${estado.plan_subida_mbps} Mbps` : "—";
+  $("#aviso-config").innerHTML = estado.configurado ? "" :
+    `<div class="banner">Falta conectar el router. El diagnóstico de esta computadora ya funciona; para optimizar el router sigue los 5 pasos de <a href="#" onclick="ir('config');return false">configuración</a>.</div>`;
+  $("#f-ip").value = estado.router_ip; $("#f-user").value = estado.ssh_user || "admin"; $("#f-port").value = estado.ssh_port;
+  $("#f-down").value = estado.plan_bajada_mbps || ""; $("#f-up").value = estado.plan_subida_mbps || "";
+  mostrarLlave(estado.llave_publica);
+  const h = estado.historial_diag; pintarTiles(h[h.length - 1], h.length > 1 ? h[0] : null);
+  pintarVelocidad(estado.velocidad); pintarSalud(estado.salud);
+  $("#b-mon").textContent = estado.monitor ? "detener" : "iniciar"; if (estado.monitor) iniciarPolling();
+  $("#ver").textContent = estado.version;
+  $("#f-escritorio").checked = !!estado.avisos_escritorio; $("#f-wanip").value = estado.wan_ip_esperada || "";
+  $("#tg-estado").innerHTML = estado.telegram ? '<span class="ok">[OK] vinculado</span>' : estado.telegram_token_guardado ? '<span class="warn">token guardado · falta vincular</span>' : "sin configurar";
+  $("#b-rev").textContent = estado.revision_programada ? "desactivar" : "activar";
+  $("#rev-estado").innerHTML = estado.revision_programada ? '<span class="ok">[OK] activa cada 10 min</span>' : "inactiva";
+  $("#carpeta").textContent = estado.carpeta_datos;
+  if (!estado.configurado && !cargarEstado.yaGuiado) { cargarEstado.yaGuiado = true; ir("config"); }
+}
+
+function nota(bb) { return bb == null ? null : bb < 30 ? ["A","p-ok"] : bb < 60 ? ["B","p-ok"] : bb < 200 ? ["C","p-warn"] : ["F","p-bad"]; }
+function pintarTiles(d, primero) {
+  if (!d) { $("#tiles").innerHTML = `<div class="tile" style="grid-column:1/-1"><div class="vacio">sin mediciones todavía — ejecuta un diagnóstico</div></div>`; return; }
+  const n = nota(d.bufferbloat), pb = estado.plan_bajada_mbps, ps = estado.plan_subida_mbps;
+  const comp = (k, mejorMayor) => { if (!primero || primero[k] == null || d[k] == null || primero.fecha === d.fecha) return "";
+    const dif = d[k] - primero[k]; const bien = mejorMayor ? dif > 0 : dif < 0;
+    return `<span class="${bien ? "ok" : dif === 0 ? "mut" : "bad"}">${dif > 0 ? "▲ +" : dif < 0 ? "▼ " : ""}${fmt(dif)} vs 1ª medición</span>`; };
+  const sc = d.senal == null ? "" : d.senal > -60 ? "ok" : d.senal > -70 ? "warn" : "bad";
+  const pctB = pb ? d.bajada / pb * 100 : null, pctS = ps ? d.subida / ps * 100 : null;
+  $("#tiles").innerHTML = `
+    <div class="tile"><div class="k">BAJADA</div><div class="v">${fmt(d.bajada)} <small>Mbps</small></div>${pctB != null ? `<div class="barra">${barra(pctB, 12)} ${fmt(pctB)}%</div>` : ""}<div class="n">${comp("bajada", true)}</div></div>
+    <div class="tile"><div class="k">SUBIDA</div><div class="v">${fmt(d.subida)} <small>Mbps</small></div>${pctS != null ? `<div class="barra">${barra(pctS, 12)} ${fmt(pctS)}%</div>` : ""}<div class="n">${comp("subida", true)}</div></div>
+    <div class="tile"><div class="k">LATENCIA_CARGA</div><div class="v">${n ? `<span class="${n[1]}">${n[0]}</span>` : "—"} <small>+${fmt(d.bufferbloat)} ms</small></div><div class="n">${comp("bufferbloat", false)}</div></div>
+    <div class="tile"><div class="k">PING_INTERNET</div><div class="v">${fmt(d.internet_ms, 1)} <small>ms</small></div><div class="n">${comp("internet_ms", false)}</div></div>
+    <div class="tile"><div class="k">WIFI_DE_ESTE_EQUIPO</div><div class="v" style="font-size:20px">${esc(d.banda || "cable")}</div><div class="n">señal <span class="${sc}">${d.senal ?? "—"} dBm</span></div></div>`;
+}
+
+async function diagnosticar() {
+  await ocupado($("#b-diag"), async () => {
+    log("ejecutando diagnóstico (~45 s) · evita usar mucho internet mientras tanto");
+    const r = await post("/api/diagnostico");
+    estado.historial_diag = r.historial;
+    pintarTiles(r.historial[r.historial.length - 1], r.historial.length > 1 ? r.historial[0] : null);
+    const dns = Object.entries(r.diag.dns || {}).sort((a, b) => (a[1].mediana_ms ?? 1e9) - (b[1].mediana_ms ?? 1e9));
+    $("#c-dns").style.display = dns.length ? "" : "none";
+    const max = Math.max(...dns.map(([, v]) => v.mediana_ms || 0), 1);
+    $("#t-dns").innerHTML = "<tr><th>servidor</th><th>respuesta</th><th></th><th>fallos</th></tr>" + dns.map(([n, v], i) =>
+      `<tr><td>${esc(n)} ${i === 0 ? '<span class="pill p-ok">más rápido</span>' : ""}</td><td>${v.mediana_ms == null ? '<span class="bad">sin respuesta</span>' : fmt(v.mediana_ms) + " ms"}</td><td class="barra">${v.mediana_ms == null ? "" : barra(v.mediana_ms / max * 100, 16)}</td><td>${v.fallos}</td></tr>`).join("");
+    const q = r.diag.calidad || {};
+    toast(`diagnóstico completo: ↓${fmt(q.bajada_mbps)} ↑${fmt(q.subida_mbps)} Mbps · latencia bajo carga +${fmt(q.bufferbloat_ms)} ms`, "ok");
+  });
+}
+
+// ── velocidad real desde el router
+function pintarVelocidad(h) {
+  if (!h || !h.length) { $("#vel").innerHTML = '<div class="vacio">sin mediciones todavía — pulsa MEDIR VELOCIDAD REAL</div>'; return; }
+  const u = h[h.length - 1], pb = estado.plan_bajada_mbps || 1000, ps = estado.plan_subida_mbps || 1000;
+  const fila = (k, v, plan) => `<div class="barra">${k.padEnd(7, "\u00a0")} ${barra(v / plan * 100, 30)} <b class="ok">${fmt(v)}</b> Mbps <span class="mut">(${fmt(v / plan * 100)}% del plan)</span></div>`;
+  $("#vel").innerHTML = fila("BAJADA", u.bajada_mbps, pb) + fila("SUBIDA", u.subida_mbps, ps)
+    + `<div class="mut" style="margin-top:6px">ping ${u.ping_ms} ms · jitter ${u.jitter_ms} ms · pérdida ${u.perdida_pct ?? 0}% · ${esc(u.servidor)} · ${esc(u.fecha.replace("T", " "))}</div>`
+    + (h.length > 1 ? `<table style="margin-top:12px"><tr><th>fecha</th><th>tipo</th><th>bajada</th><th>subida</th><th>ping</th></tr>${[...h].reverse().slice(0, 7).map(x =>
+      `<tr><td>${esc(x.fecha.replace("T", " ").slice(0, 16))}</td><td>${x.origen === "nocturna" ? "nocturna" : "manual"}</td><td>${fmt(x.bajada_mbps)} Mbps</td><td>${fmt(x.subida_mbps)} Mbps</td><td>${x.ping_ms} ms</td></tr>`).join("")}</table>` : "");
+}
+async function velocidadRouter() {
+  await ocupado($("#b-vel"), async () => {
+    log("speedtest desde el router (~30 s)…");
+    const r = await post("/api/velocidad_router");
+    pintarVelocidad(r.historial);
+    toast(`velocidad real: ↓${fmt(r.resultado.bajada_mbps)} ↑${fmt(r.resultado.subida_mbps)} Mbps · ping ${r.resultado.ping_ms} ms`, "ok");
+  });
+}
+
+async function cargarRouter() {
+  $("#r-resumen").innerHTML = '<span class="spin"></span> leyendo el router…'; log("conectando al router por SSH…");
+  try {
+    const r = await post("/api/router"); const s = r.resumen;
+    $("#r-resumen").className = "";
+    $("#r-resumen").innerHTML = `
+      <p style="margin-top:0">> modelo <b class="ok">${esc(s.modelo)}</b> · firmware <span class="mut">${esc(s.firmware)}</span>${s.nodos.length > 1 ? ` · malla: <span class="mut">${s.nodos.map(esc).join(" + ")}</span>` : ""}</p>
+      <table><tr><th>banda</th><th>ancho</th><th>canal</th><th>160 MHz</th><th>seguridad</th></tr>
+      ${s.bandas.map(b => `<tr><td>${esc(b.nombre)}${b.oculta ? ' <span class="mut">(enlace entre nodos)</span>' : ""}</td><td>${esc(b.ancho)}</td><td>${esc(b.canal)}</td><td>${b.mhz160 == null ? "—" : b.mhz160 ? '<span class="ok">sí</span>' : '<span class="warn">no</span>'}</td><td>${esc(b.seguridad)}</td></tr>`).join("")}</table>
+      <div class="fila" style="margin-top:14px">
+        <span class="pill ${s.qos ? "p-ok" : "p-mut"}">qos ${s.qos ? "activo" + (s.qos_bajada ? ` ${s.qos_bajada}/${s.qos_subida}` : " auto") : "apagado"}</span>
+        <span class="pill ${s.wps ? "p-warn" : "p-ok"}">wps ${s.wps ? "activo" : "apagado"}</span>
+        <span class="pill ${s.reinicio_semanal ? "p-ok" : "p-mut"}">reinicio semanal ${s.reinicio_semanal ? "sí" : "no"}</span>
+        <span class="pill p-mut">dns: ${esc(s.dns)}</span></div>`;
+    const ign = new Set(estado.ignorar || []);
+    const c = r.clientes;
+    $("#r-clientes").innerHTML = !c.length ? '<div class="vacio">sin equipos</div>' :
+      `<table><tr><th>equipo</th><th>ip</th><th>nodo</th><th>banda</th><th>señal</th><th></th><th></th></tr>${c.map(x => {
+        const cls = x.rssi == null ? "mut" : x.rssi < -75 ? "bad" : x.rssi < -67 ? "warn" : "ok";
+        const pct = x.rssi == null ? 0 : Math.max(0, Math.min(100, (x.rssi + 90) / 60 * 100));
+        const nom = x.es_nodo ? '<span class="pill" style="color:var(--cy)">enlace de nodo</span>' : esc(x.nombre || x.mac);
+        return `<tr><td>${nom}</td><td>${esc(x.ip || "—")}</td><td>${esc(x.nodo)}</td><td>${esc(x.banda)}</td><td class="${cls}">${x.rssi ?? "—"}${x.rssi != null ? " dBm" : ""}</td><td class="barra ${cls}">${x.rssi != null ? barra(pct, 10) : ""}</td>
+          <td>${x.es_nodo ? "" : `<a href="#" title="no avisar si se desconecta" style="text-decoration:none;opacity:${ign.has(x.mac) ? 1 : .35}" onclick="ignorar('${x.mac}', ${!ign.has(x.mac)});return false">🔕</a>`}</td></tr>`; }).join("")}</table>`;
+    log(`router leído: ${s.modelo} · ${c.length} equipos/enlaces`, "ok");
+  } catch (e) { $("#r-resumen").className = "vacio"; $("#r-resumen").innerHTML = `<span class="bad">${esc(e.message)}</span>`; log(e.message, "bad"); }
+}
+async function ignorar(mac, si) {
+  try { const r = await post("/api/ignorar", {mac, ignorar: si}); estado.ignorar = r.ignorar; toast(si ? "no avisaré si ese equipo se desconecta" : "volveré a avisar por ese equipo", "ok"); cargarRouter(); }
+  catch (e) { toast(e.message, "bad"); }
+}
+
+async function escanear() {
+  if (!confirm("El escaneo puede cortar el WiFi de 2.4 GHz unos segundos. ¿Continuar?")) return;
+  await ocupado($("#b-esc"), async () => {
+    log("escaneando redes vecinas en 2.4 GHz…");
+    const r = await post("/api/escanear");
+    const max = Math.max(...Object.values(r.puntaje), 1);
+    $("#esc-txt").innerHTML = `${r.aps.length} redes vecinas · canal actual <b>${r.actual ?? "?"}</b><br>` +
+      Object.entries(r.puntaje).map(([c, p]) => `<span class="${+c === r.mejor ? "ok" : "mut"}">canal ${String(c).padStart(2, " ")} ${barra(p / max * 100, 16)} ${p}${+c === r.mejor ? " ← recomendado" : ""}</span>`).join("<br>");
+    toast(`escaneo listo: canal recomendado ${r.mejor}. Pulsa ANALIZAR ROUTER.`, "ok");
+  });
+}
+async function cargarRecs() {
+  await ocupado($("#b-recs"), async () => {
+    log("analizando configuración del router…");
+    const r = await post("/api/recomendaciones"); recsActuales = r.recs;
+    const avisoDiag = r.hay_diagnostico ? "" : `<div class="banner">Ejecuta primero un diagnóstico (inicio) para evaluar también QoS y DNS.</div>`;
+    $("#recs").className = "";
+    $("#recs").innerHTML = avisoDiag + (r.recs.length ? r.recs.map((x, i) => `
+      <div class="rec"><input type="checkbox" id="rc${i}" ${x.riesgo === "bajo" ? "checked" : ""} onchange="contar()">
+        <label for="rc${i}" style="all:unset;cursor:pointer;flex:1">
+          <div class="t">${esc(x.titulo)} <span class="pill ${x.riesgo === "bajo" ? "p-ok" : "p-warn"}">riesgo ${esc(x.riesgo)}</span>
+          <span class="pill p-mut">${{reboot: "reinicia router ~3 min", wan: "corta internet segundos · protegido", wireless: "reinicia wifi ~1 min", dhcp: "sin cortes", tiempo: "sin cortes"}[x.accion] || ""}</span></div>
+          <div class="p">${esc(x.porque)}</div>
+          <div>${Object.entries(x.cambios).map(([k, v]) => `<code>${esc(k)}: ${esc(x.actuales[k] || "vacío")} → ${esc(v)}</code>`).join("")}</div>
+        </label></div>`).join("")
+      : '<div class="vacio ok">sin cambios pendientes: tu router ya está optimizado en todo lo que revisa este panel [OK]</div>');
+    $("#c-notas").style.display = r.notas.length ? "" : "none";
+    $("#notas").innerHTML = r.notas.map(n => `<div class="nota">${esc(n)}</div>`).join("");
+    contar(); log(`${r.recs.length} recomendaciones · ${r.notas.length} avisos`, "ok");
+  });
+}
+function seleccionadas() { return recsActuales.filter((_, i) => $("#rc" + i)?.checked); }
+function contar() { const n = seleccionadas().length; const b = $("#b-aplicar"); b.disabled = !n; b.textContent = n ? `aplicar seleccionadas (${n})` : "aplicar seleccionadas"; }
+
+function confirmarAplicar() {
+  const sel = seleccionadas(); const reboot = sel.some(x => x.accion === "reboot");
+  dialogo("CONFIRMAR_OPERACION",
+    `<p>¿Aplicar estos cambios al router?</p><ul>${sel.map(x => `<li>${esc(x.titulo)}</li>`).join("")}</ul>
+     <p class="mut">// se guarda un respaldo completo antes. ${reboot ? "Algunos cambios necesitan <b class='warn'>reiniciar el router</b> (≈3 min sin internet)." : sel.some(x => x.accion === "wireless") ? "El wifi se cortará ≈1 minuto." : "No habrá cortes."}${sel.some(x => x.accion === "wan") ? " Los cambios de internet llevan vigilante: si no hay internet en ~2 min, se revierten solos." : ""} Se puede deshacer en historial.</p>`,
+    [["cancelar", "sec"], ["sí, aplicar", "", async btn => {
+      await ocupado(btn, async () => {
+        log(`aplicando ${sel.length} cambios (con respaldo previo)…`);
+        const r = await post("/api/aplicar", {titulos: sel.map(x => x.titulo)});
+        $("#dlg").close();
+        const fallos = r.fallidos.length ? `<p class="bad">el router no aceptó: ${esc(r.fallidos.join(", "))}</p>` : `<p class="ok">[OK] ${r.aplicadas.length} cambios guardados y verificados en el router.</p>`;
+        log(r.fallidos.length ? "algunos cambios fallaron" : `${r.aplicadas.length} cambios verificados`, r.fallidos.length ? "bad" : "ok");
+        const reb = r.acciones.includes("reboot"), wifi = r.acciones.includes("wireless");
+        const prot = r.protegido ? '<p class="mut">// los cambios de internet ya se están aplicando con el vigilante del router: si no hay internet en ~2 min, se revierten solos.</p>' : "";
+        if (!reb && !wifi) {
+          if (r.acciones.length) { const x = await post("/api/reiniciar", {acciones: r.acciones}); toast(x.mensaje, "ok"); }
+          dialogo("CAMBIOS_GUARDADOS", fallos + prot + "<p>Listo: ya están activos.</p>", [["cerrar", ""]]);
+        } else {
+          dialogo("CAMBIOS_GUARDADOS", fallos + prot + `<p>Para activarlos hay que ${reb ? "<b>reiniciar el router</b> (≈3 min sin internet)" : "reiniciar el wifi (≈1 min)"}. ¿Hacerlo ahora?</p>`,
+            [["más tarde", "sec"], [reb ? "reiniciar router" : "reiniciar wifi", "", async b2 => {
+              await ocupado(b2, async () => { const x = await post("/api/reiniciar", {acciones: r.acciones}); $("#dlg").close(); toast(x.mensaje, "ok"); });
+            }]]);
+        }
+        recsActuales = []; $("#recs").className = "vacio"; $("#recs").innerHTML = "cambios aplicados — cuando vuelva la conexión ejecuta un diagnóstico para comparar"; contar();
+      });
+    }]]);
+}
+
+async function toggleMonitor() {
+  try {
+    if (estado.monitor) { await post("/api/monitor/detener"); estado.monitor = false; clearInterval(monTimer); $("#b-mon").textContent = "iniciar"; $("#m-estado").textContent = "detenido"; $("#m-estado").className = "pill p-mut"; log("monitor detenido"); }
+    else { await post("/api/monitor/iniciar"); estado.monitor = true; $("#b-mon").textContent = "detener"; iniciarPolling(); log("monitor iniciado (cada 5 s)", "ok"); }
+  } catch (e) { toast(e.message, "bad"); }
+}
+function iniciarPolling() { clearInterval(monTimer); actualizarMonitor(); monTimer = setInterval(actualizarMonitor, 3000);
+  $("#m-estado").textContent = "midiendo"; $("#m-estado").className = "pill p-ok"; }
+let ultPerd = 0;
+async function actualizarMonitor() {
+  const r = await post("/api/monitor").catch(() => null); if (!r) return;
+  const m = r.muestras; const inet = m.map(x => x.internet).filter(x => x != null);
+  const perd = m.filter(x => x.perdida > 0).length; const ult = m[m.length - 1] || {};
+  if (perd > ultPerd) log(`pérdida de paquetes detectada a las ${ult.t}`, "bad"); ultPerd = perd;
+  const avg = inet.length ? inet.reduce((a, b) => a + b, 0) / inet.length : null;
+  $("#m-tiles").innerHTML = `
+    <div class="tile"><div class="k">INTERNET_AHORA</div><div class="v">${fmt(ult.internet, 1)} <small>ms</small></div></div>
+    <div class="tile"><div class="k">PROMEDIO</div><div class="v">${fmt(avg, 1)} <small>ms</small></div></div>
+    <div class="tile"><div class="k">PEOR</div><div class="v">${inet.length ? fmt(Math.max(...inet)) : "—"} <small>ms</small></div></div>
+    <div class="tile"><div class="k">CON_PÉRDIDA</div><div class="v ${perd ? "bad" : ""}">${perd}<small> / ${m.length}</small></div></div>
+    <div class="tile"><div class="k">DNS</div><div class="v">${fmt(ult.dns)} <small>ms</small></div></div>`;
+  dibujar(m);
+}
+function dibujar(m) {
+  const svg = $("#m-chart"); const W = 1000, H = 240, P = 30;
+  const vals = m.flatMap(x => [x.internet, x.router]).filter(x => x != null);
+  const max = Math.max(50, ...vals) * 1.15; const n = Math.max(m.length - 1, 1);
+  const X = i => P + (W - P - 8) * i / n, Y = v => H - 20 - (H - 30) * v / max;
+  const linea = (k, col) => { const pts = m.map((x, i) => x[k] == null ? null : `${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).filter(Boolean).join(" ");
+    return `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px ${col})"/>`; };
+  let g = ""; for (const t of [0, .25, .5, .75, 1]) { const v = max * t; g += `<line x1="${P}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#0f3a1d" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><text x="2" y="${Y(v) + 4}" fill="#1f9a4a" font-size="11" font-family="Menlo,monospace">${Math.round(v)}</text>`; }
+  const cortes = m.map((x, i) => x.perdida > 0 ? `<rect x="${X(i) - 3}" y="10" width="6" height="${H - 30}" fill="#ff4d5e40"/>` : "").join("");
+  svg.innerHTML = g + cortes + (m.length ? linea("router", "#22e3ee") + linea("internet", "#00ff66") : `<text x="${W / 2}" y="${H / 2}" fill="#5fae7a" text-anchor="middle" font-size="14" font-family="Menlo,monospace">$ esperando datos — pulsa [INICIAR]</text>`)
+    + (m.length ? `<text x="${P}" y="${H - 4}" fill="#1f9a4a" font-size="11" font-family="Menlo,monospace">${esc(m[0].t)}</text><text x="${W - 8}" y="${H - 4}" fill="#1f9a4a" font-size="11" text-anchor="end" font-family="Menlo,monospace">${esc(m[m.length - 1].t)}</text>` : "");
+}
+
+async function cargarHistorial() {
+  const e = await post("/api/estado").catch(() => null);
+  if (e) { const h = [...e.historial_diag].reverse();
+    $("#h-diag").innerHTML = !h.length ? '<div class="vacio">sin diagnósticos</div>' :
+      `<table><tr><th>fecha</th><th>bajada</th><th>subida</th><th>latencia carga</th><th>internet</th><th>wifi</th></tr>${h.map(d => { const n = nota(d.bufferbloat);
+        return `<tr><td>${esc((d.fecha || "").replace("T", " "))}</td><td>${fmt(d.bajada)} Mbps</td><td>${fmt(d.subida)} Mbps</td><td>${n ? `<span class="pill ${n[1]}">${n[0]}</span> +${fmt(d.bufferbloat)} ms` : "—"}</td><td>${fmt(d.internet_ms, 1)} ms</td><td>${esc(d.banda || "—")} ${d.senal ?? ""}</td></tr>`; }).join("")}</table>`; }
+  try {
+    const c = await post("/api/historial");
+    $("#h-cambios").innerHTML = !c.length ? '<div class="vacio">todavía no se ha aplicado ningún cambio</div>' :
+      `<table><tr><th>fecha</th><th>cambios</th><th></th></tr>${c.map(x => `<tr><td style="white-space:nowrap">${esc(x.fecha.replace(/(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d).*/, "$3/$2/$1 $4:$5"))}</td>
+        <td>${x.recomendaciones.map(r => "> " + esc(r)).join("<br>")}</td><td><button class="btn peligro" data-a="${esc(x.archivo)}" onclick="deshacer(this)">deshacer</button></td></tr>`).join("")}</table>`;
+  } catch (e) { $("#h-cambios").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+}
+function deshacer(btn) {
+  dialogo("REVERTIR_CAMBIOS", "<p>Se restaurarán los valores que tenía el router antes de aplicar estos cambios.</p>",
+    [["cancelar", "sec"], ["sí, deshacer", "peligro", async b => {
+      await ocupado(b, async () => {
+        const r = await post("/api/deshacer", {archivo: btn.dataset.a}); $("#dlg").close(); log("valores anteriores restaurados", "warn");
+        dialogo("VALORES_RESTAURADOS", "<p>Para activarlos hay que reiniciar. ¿Hacerlo ahora?</p>",
+          [["más tarde", "sec"], ["reiniciar", "", async b2 => { await ocupado(b2, async () => { const x = await post("/api/reiniciar", {acciones: r.acciones}); $("#dlg").close(); toast(x.mensaje, "ok"); cargarHistorial(); }); }]]);
+      });
+    }]]);
+}
+
+function mostrarLlave(k) { $("#c-llave").style.display = k ? "" : "none"; $("#l-llave").textContent = k; $("#l-url").textContent = "http://" + ($("#f-ip").value || "192.168.50.1"); }
+async function guardarConfig() {
+  try {
+    const r = await post("/api/config", {router_ip: $("#f-ip").value, ssh_user: $("#f-user").value, ssh_port: $("#f-port").value,
+      plan_bajada_mbps: $("#f-down").value, plan_subida_mbps: $("#f-up").value});
+    mostrarLlave(r.llave_publica); toast("guardado · llave creada y copiada: sigue el paso 2", "ok"); await cargarEstado();
+    $("#c-llave").scrollIntoView({behavior: "smooth", block: "center"});
+  } catch (e) { toast(e.message, "bad"); }
+}
+async function probar() {
+  $("#probar-res").innerHTML = '<span class="spin"></span> conectando…'; $("#probar-det").innerHTML = "";
+  try {
+    const r = await post("/api/probar");
+    $("#probar-res").innerHTML = `<span class="ok">[OK] conectado a ${esc(r.modelo)}</span>`;
+    $("#probar-det").innerHTML = `<div class="nota">malla: ${r.nodos.map(esc).join(" + ") || "sin nodos"} · enlace entre nodos: ${r.enlace && r.enlace.chanspec ? esc(r.enlace.nombre + " " + r.enlace.chanspec) : "no detectado (¿nodos por cable o sin nodos?)"} · speedtest en el router: ${r.speedtest ? "sí" : "no"}</div>`
+      + (r.doble_nat ? `<div class="nota">doble NAT: tu router recibe ${esc(r.wan_ip)} del módem. Si configuras DMZ en el módem hacia esa IP, escríbela abajo (paso 5) para que SPIDERNET avise si cambia.</div>` : "");
+    log(`conexión SSH verificada: ${r.modelo}`, "ok"); cargarEstado();
+  } catch (e) { $("#probar-res").innerHTML = `<span class="bad">${esc(e.message)}</span>`; log(e.message, "bad"); }
+}
+async function guardarAvisos() { try { await post("/api/config", {avisos_escritorio: $("#f-escritorio").checked}); toast("guardado", "ok"); } catch (e) { toast(e.message, "bad"); } }
+async function guardarWanIp() { try { await post("/api/config", {wan_ip_esperada: $("#f-wanip").value}); toast("guardado", "ok"); } catch (e) { toast(e.message, "bad"); } }
+async function telegramGuardar() {
+  try { await post("/api/telegram", {token: $("#f-tg").value}); $("#f-tg").value = ""; toast("token guardado: ahora mándale 'hola' a tu bot y pulsa VINCULAR", "ok"); cargarEstado(); }
+  catch (e) { toast(e.message, "bad"); }
+}
+async function telegramAccion(accion) { try { const r = await post("/api/telegram", {accion}); toast(r.mensaje || "listo", "ok"); cargarEstado(); } catch (e) { toast(e.message, "bad"); } }
+async function probarAviso() { try { await post("/api/probar_aviso"); toast("aviso de prueba enviado", "ok"); } catch (e) { toast(e.message, "bad"); } }
+async function toggleRevision() {
+  await ocupado($("#b-rev"), async () => { const r = await post("/api/revision", {activar: !estado.revision_programada}); toast(r.mensaje, r.ok ? "ok" : "bad"); await cargarEstado(); });
+}
+async function revisarSalud() {
+  await ocupado($("#b-salud"), async () => { const r = await post("/api/salud"); estado.salud = r; pintarSalud(r); log("revisión de salud completa", "ok"); });
+}
+function pintarSalud(s) {
+  if (!s || !s.fecha) { $("#salud").innerHTML = '<div class="vacio">sin revisiones todavía</div>'; return; }
+  const p = s.problemas || [];
+  $("#salud").innerHTML = `<div class="fila">
+      <span class="pill ${s.internet === "ok" ? "p-ok" : "p-bad"}">internet ${s.internet === "ok" ? "ok" : "falla"}</span>
+      ${s.nodos ? `<span class="pill p-mut">nodos ${esc(s.nodos)}</span>` : ""}
+      ${s.reservas ? `<span class="pill p-mut">ip fija ${esc(s.reservas)}</span>` : ""}
+      ${s.equipos != null ? `<span class="pill p-mut">${s.equipos} equipos</span>` : ""}
+      ${s.enlace ? `<span class="pill p-mut">enlace ${esc(s.enlace.split(" ")[0])}</span>` : ""}
+      <span class="mut">${esc((s.fecha || "").replace("T", " "))}</span></div>`
+    + (p.length ? p.map(x => `<div class="nota" style="border-color:var(--warn)">${esc(x)}</div>`).join("") : '<div class="ok" style="margin-top:8px">[OK] todo en orden</div>');
+}
+function copiar() { navigator.clipboard.writeText($("#l-llave").textContent); toast("llave copiada", "ok"); }
+function abrirRouter() { window.open("http://" + $("#f-ip").value, "_blank"); }
+async function salir() { if (!confirm("¿Cerrar el panel?")) return; await post("/api/salir").catch(() => {}); document.body.innerHTML = '<main><p class="prompt">$ exit</p><h2>sesión terminada</h2><p class="sub">ábrelo de nuevo desde el ícono del escritorio</p></main>'; }
+
+dibujar([]); arranque();
+</script>
+</body>
+</html>

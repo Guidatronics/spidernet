@@ -1,0 +1,28 @@
+# SPIDERNET guarda los datos de cada usuario en ~/.spidernet, fuera del repositorio.
+# Aun así, por seguridad, nunca subas nada de esto:
+config.json
+respaldos/
+reportes/
+monitor/
+known_hosts
+.known_hosts
+*.log
+*.jsonl
+*.csv
+nvram*.json
+cambios_*.json
+diagnostico_*.json
+credenciales*
+*.env
+id_*
+spidernet_router*
+
+# Python / sistema
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+dist/
+build/
