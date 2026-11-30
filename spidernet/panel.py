@@ -15,7 +15,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import datos, multiping, plataforma, reglas, router as rt, salud, universal
+from . import actualizar, datos, multiping, plataforma, reglas, router as rt, salud, universal
 
 PUERTO = int(os.environ.get("SPIDERNET_PUERTO", "8877"))
 HTML = Path(__file__).resolve().parent / "web" / "panel.html"
@@ -98,7 +98,8 @@ def api(ruta, d):
         marca = universal.MARCAS.get(cfg.get("marca") or "", universal.DESCONOCIDA)
         return {"version": datos.VERSION, "simulado": Estado.simulado, "sistema": "Windows" if plataforma.ES_WIN else "macOS" if plataforma.ES_MAC else "otro",
                 "modo": modo_actual(cfg), "marca": cfg.get("marca", ""), "marca_nombre": marca["nombre"] if cfg.get("marca") else "",
-                "avisar_nuevos": cfg.get("avisar_nuevos", False), "idioma": datos.IDIOMA, "vigilados": len(universal.vigilados()),
+                "avisar_nuevos": cfg.get("avisar_nuevos", False), "idioma": datos.IDIOMA,
+                "buscar_actualizaciones": cfg.get("buscar_actualizaciones", True), "vigilados": len(universal.vigilados()),
                 "configurado": listo(cfg),
                 "router_ip": cfg["router_ip"], "ssh_user": cfg["ssh_user"], "ssh_port": cfg["ssh_port"],
                 "plan_bajada_mbps": cfg["plan_bajada_mbps"], "plan_subida_mbps": cfg["plan_subida_mbps"],
@@ -128,6 +129,10 @@ def api(ruta, d):
             cfg["avisos_escritorio"] = bool(d["avisos_escritorio"])
         if "avisar_nuevos" in d:
             cfg["avisar_nuevos"] = bool(d["avisar_nuevos"])
+        if "buscar_actualizaciones" in d:
+            cfg["buscar_actualizaciones"] = bool(d["buscar_actualizaciones"])
+            datos.guardar(cfg)
+            return {"ok": True}
         if d.get("idioma") in ("es", "en"):
             cfg["idioma"] = d["idioma"]
             datos.guardar(cfg)
@@ -324,6 +329,9 @@ def api(ruta, d):
     if ruta == "/api/monitor":
         with Estado.lock:
             return {"activo": Estado.monitor_on, "muestras": list(Estado.muestras)}
+
+    if ruta == "/api/actualizacion":
+        return actualizar.revisar(cfg, bool(d.get("forzar")))
 
     if ruta == "/api/ping":
         return sesion_ping(cfg).estado()

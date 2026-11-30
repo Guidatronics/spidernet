@@ -26,3 +26,6 @@ venv/
 Thumbs.db
 dist/
 build/
+# PyInstaller
+/build/
+/dist/

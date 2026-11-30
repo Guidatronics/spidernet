@@ -508,6 +508,26 @@ def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
                   f"   Windows: Settings → Network & internet → Wi-Fi → Hardware properties → DNS server assignment → Edit → {ips[0]} / {ips[1]}."),
                tr("   Consolas: Ajustes de red → configuración manual / avanzada → DNS.", "   Consoles: Network settings → manual / advanced setup → DNS.")], "dns")
 
+    # 6b) CGNAT
+    ruta = d.get("ruta") or {}
+    if ruta.get("cgnat"):
+        c("media", tr("Tu proveedor comparte tu IP (CGNAT)", "Your provider shares your IP (CGNAT)"),
+          tr("El primer salto después de tu módem es una dirección privada: tu IP de internet la usan también otros clientes. "
+             "Navegar funciona igual, pero desde fuera nadie puede entrar a tu casa: no funcionan una VPN propia, abrir puertos "
+             "ni ver cámaras sin la nube del fabricante, y algunas consolas quedan en NAT estricto.",
+             "The first hop after your modem is a private address: your internet IP is shared with other customers. "
+             "Browsing works the same, but nothing from outside can reach your home: your own VPN, port forwarding and "
+             "cameras without the maker's cloud won't work, and some consoles get strict NAT."),
+          [tr("Llama o escribe a tu proveedor y pide una «IP pública» (sin CGNAT). Suele ser gratis; di que la necesitas para acceso remoto a cámaras o una VPN.",
+              "Call or chat with your provider and ask for a “public IP” (no CGNAT). It's often free; say you need it for remote camera access or a VPN."),
+           tr("No necesitas IP fija: con un DDNS (por ejemplo el gratuito de ASUS) basta.", "You don't need a static IP: a DDNS name (for example ASUS's free one) is enough."),
+           tr("Mientras tanto, para entrar a tu red desde fuera usa algo que no dependa de abrir puertos, como Tailscale o la nube de tus cámaras.",
+              "Meanwhile, to reach your network from outside use something that doesn't need open ports, like Tailscale or your cameras' cloud.")],
+          "proveedor")
+    elif ruta.get("cgnat") is False:
+        notas.append(tr("Tienes IP pública (sin CGNAT): puedes usar una VPN en tu router o abrir puertos si algún día lo necesitas.",
+                        "You have a public IP (no CGNAT): you can run a VPN on your router or open ports if you ever need to."))
+
     # 7) equipos
     eq = [e for e in (equipos or []) if not e.get("ausente")]
     if len(eq) >= 30 and info["tipo"] == "proveedor":

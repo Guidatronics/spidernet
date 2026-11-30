@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-11-29
+- **Programa listo para usar, sin Python:** `SPIDERNET-1.2.0-windows.exe` y `SPIDERNET-1.2.0-macos.zip` (Apple Silicon). Los arma y prueba GitHub Actions en Windows y macOS reales.
+  *Ready-to-run program, no Python needed (.exe for Windows, .app for macOS), built and smoke-tested by GitHub Actions.*
+- **Detección de CGNAT** en el diagnóstico: si tu proveedor comparte tu IP, un consejo explica qué implica y cómo pedir una IP pública (modo universal) o una nota (modo ASUS).
+  *CGNAT detection in the diagnosis, with advice on asking for a public IP.*
+- **Aviso de versión nueva:** al abrir el panel pregunta a GitHub por el último release y muestra un enlace de descarga (se puede apagar).
+  *New-version notice in the panel (can be turned off).*
+
 ## 1.1.0 — 2026-11-29
 - **Español / English:** botón ES|EN en el encabezado. Cambia toda la interfaz, los consejos, las recomendaciones y los avisos de Telegram.
   *Spanish / English switch in the header: the whole UI, advice, recommendations and Telegram alerts.*

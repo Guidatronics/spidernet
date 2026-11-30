@@ -22,7 +22,7 @@ SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**, 
 Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET nunca entra a tu router: mide todo desde tu computadora y te dice, paso a paso **para la marca de tu router**, qué cambiar.
 
 - 🩺 **Diagnostica** tu conexión: velocidad contra tu plan, latencia **bajo carga** (bufferbloat), banda, señal y enlace WiFi, pérdida de paquetes, jitter y el DNS más rápido para ti.
-- 🔎 **Detecta la marca y modelo de tu router** por su página de inicio de sesión.
+- 🔎 **Detecta la marca y modelo de tu router** por su página de inicio de sesión, y si tu proveedor te tiene en **CGNAT** (IP compartida que impide VPN y acceso remoto), con cómo pedir una IP pública.
 - 📋 **Lista todos los equipos de tu red**, te deja ponerles nombre y avisa cuando **se conecta uno desconocido** (detección de intrusos).
 - 📶 **Escanea el WiFi de tus vecinos** y encuentra el canal de 2.4 GHz y el grupo de 5 GHz con menos interferencia.
 - 💡 **Consejos priorizados** con la ruta del menú para tu marca (dónde está el QoS, el canal, el DNS, el DMZ, el WPS…).
@@ -30,6 +30,7 @@ Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDE
 - 📶 **Ping múltiple:** ping a muchos hosts e IPs cada N segundos (o a un puerto TCP para equipos que bloquean el ping) con éxitos, fallos y tiempo promedio en una tabla; exporta a **TXT, CSV o Excel**, o cópiala.
 
 <p align="center"><img src="docs/consejos.jpg" width="820" alt="Consejos priorizados para tu marca de router"></p>
+<p align="center"><img src="docs/cgnat_es.jpg" width="820" alt="CGNAT detectado: cómo pedir a tu proveedor una IP pública"></p>
 
 ### ⚡ Modo ASUS: ajuste automático completo
 Todo lo anterior y además SPIDERNET **se conecta a tu router ASUS por SSH**:
@@ -54,20 +55,27 @@ Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equ
 |---|---|
 | Computadora | **macOS 11+** o **Windows 10/11** |
 | Router | **Modo universal:** cualquier router o módem. **Modo ASUS:** ASUS con firmware oficial (Asuswrt 3.0.0.4 / 3.0.0.6) o **Asuswrt-Merlin**, con SSH; compatible con nodos AiMesh; funciona mejor en modelos con chip Broadcom (RT-AX, GT-AX, ZenWiFi XT/ET…) |
-| Python | 3.9 o más nuevo (el instalador te ayuda a conseguirlo). Sin paquetes extra |
+| Python | **No hace falta** con el programa listo (`.exe` / `.app`). Solo el ZIP de código necesita Python 3.9 o más nuevo (sin paquetes extra) |
 
-## 🚀 Instalación (3 pasos)
+## 🚀 Instalación
 
-1. Descarga el **ZIP** más reciente de [Releases](../../releases) y descomprímelo.
-2. Doble clic al instalador:
-   - **macOS:** `instalar_mac.command` (si macOS lo bloquea: clic derecho → Abrir → Abrir)
-   - **Windows:** `instalar_windows.bat` (si aparece SmartScreen: Más información → Ejecutar de todas formas)
-3. Se abre el panel en tu navegador y detecta tu router. Elige tu modo (paso 0):
+**Lo más fácil: sin Python.** En [Releases](../../releases/latest) descarga:
+
+| | Archivo | La primera vez |
+|---|---|---|
+| **Windows 10/11** | `SPIDERNET-x.y.z-windows.exe` | Ponlo en una carpeta donde se vaya a quedar (por ejemplo *Documentos*) y dale doble clic. Si aparece SmartScreen: **Más información → Ejecutar de todas formas**. |
+| **macOS 11+** (Apple Silicon) | `SPIDERNET-x.y.z-macos.zip` | Descomprímelo, arrastra **SPIDERNET** a *Aplicaciones* y luego **clic derecho → Abrir → Abrir** (o *Ajustes del Sistema → Privacidad y seguridad → Abrir de todas formas*). |
+
+El programa no tiene ventana propia: abre el panel en tu navegador. No lo cambies de lugar después de activar la vigilancia 24/7 (la revisión programada apunta a él).
+
+**Alternativa: ZIP de código (necesita Python 3.9+):** descarga `SPIDERNET-x.y.z.zip`, descomprímelo y dale doble clic a `instalar_mac.command` (macOS) o `instalar_windows.bat` (Windows). También funciona en Mac con Intel.
+
+**Después (≈1–3 minutos):** se abre el panel en tu navegador y detecta tu router. Elige tu modo (paso 0):
    - **Cualquier router (universal):** escribe la velocidad de tu plan y marca con 👁 los equipos que quieras vigilar. ≈1 minuto.
    - **ASUS (completo):** escribe el usuario del router (no la contraseña) y tu plan, activa SSH en el router (*Administración → Sistema*: SSH **Solo LAN**, inicio con contraseña **No**), pega la llave que creó SPIDERNET y prueba la conexión: detecta tu malla automáticamente. ≈3 minutos.
    - Después, en ambos: *(opcional)* avisos por Telegram (crea un bot con @BotFather, pega el token y pulsa *vincular*) y *(opcional)* la vigilancia 24/7.
 
-Se crea el acceso **SPIDERNET** en tu escritorio. ¿Quieres verlo antes de conectar nada? Ejecuta `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) para usar **datos de prueba** (elige cualquiera de los dos modos en Configuración).
+Con el ZIP de código se crea el acceso **SPIDERNET** en tu escritorio. ¿Quieres verlo antes de conectar nada? Ejecuta `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) para usar **datos de prueba** (elige cualquiera de los dos modos en Configuración).
 
 ## 🛡️ Seguridad ante todo
 
@@ -93,7 +101,9 @@ Y consejos que no puede aplicar por ti: doble NAT (y cómo resolverlo con el DMZ
 - **¿Por qué faltan equipos en la lista?** Los celulares en reposo a veces no responden; los equipos detrás de un repetidor pueden compartir una MAC (aparecen como *vía repetidor*). En redes más grandes que /24 el escaneo es parcial.
 - **Windows 11 pide Ubicación para escanear el WiFi.** Es una regla de Windows para cualquier escáner WiFi: Configuración → Privacidad → Ubicación → activar.
 - **¿Tiene que quedarse abierto?** No. La vigilancia 24/7 corre sola (launchd en macOS, Programador de tareas en Windows). La computadora debe estar encendida.
-- **Desinstalar:** ejecuta `desinstalar_mac.command` / `desinstalar_windows.bat`. Tus datos se quedan en `~/.spidernet` (bórralos si quieres). Después puedes desactivar SSH en el router.
+- **Windows Defender o mi antivirus marca el `.exe`.** Los programas sin firma hechos con PyInstaller a veces dan falsos positivos. El `.exe` lo arma GitHub Actions automáticamente a partir del código de este repositorio (ver `.github/workflows`); si prefieres, usa el ZIP de código.
+- **¿Se conecta a algo en internet?** Solo para medir (velocidad, DNS, ping), a Telegram si lo activas, y para preguntar a GitHub si hay versión nueva al abrir el panel (se puede apagar en Configuración). Nunca instala nada por su cuenta.
+- **Desinstalar:** apaga la vigilancia en Configuración y borra el programa (con el ZIP de código: ejecuta `desinstalar_mac.command` / `desinstalar_windows.bat`). Tus datos se quedan en `~/.spidernet` (bórralos si quieres). Después puedes desactivar SSH en el router.
 
 ## 🗺️ Próximamente
 

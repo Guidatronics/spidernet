@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import plataforma
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 CARPETA = Path.home() / ".spidernet"
 CONFIG = CARPETA / "config.json"
 RESPALDOS = CARPETA / "respaldos"
@@ -39,6 +39,7 @@ POR_DEFECTO = {
     "ping_hosts": "",                # pestaña ping múltiple
     "ping_intervalo": 5,
     "ping_timeout_ms": 1000,
+    "buscar_actualizaciones": True,  # preguntar a GitHub si hay versión nueva (solo avisa, no instala)
 }
 IDIOMA = "es"
 

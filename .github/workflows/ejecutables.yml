@@ -1,0 +1,87 @@
+# Arma SPIDERNET para Windows (.exe) y macOS (.app) sin necesidad de Python, lo prueba en una máquina
+# real de cada sistema y lo sube al release. Corre al publicar un release (o a mano desde Actions).
+name: Ejecutables
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  construir:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pruebas automáticas
+        run: python -m unittest discover tests -v
+
+      - name: Prueba real del diagnóstico en este sistema
+        run: python -c "import sys; sys.path.insert(0, '.'); from spidernet import plataforma as p; print('wifi', p.info_wifi()); print('gateway', p.puerta_de_enlace()); print('latencia', p.latencia('1.1.1.1', 443, n=3)); print('dns', p.consulta_dns('1.1.1.1', 'google.com')); print('ruta', p.ruta_internet()); print('arp', p.contar_dispositivos())"
+
+      - name: Construir con PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+          pyinstaller spidernet.spec --noconfirm
+
+      - name: Prueba de humo del .exe (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:SPIDERNET_PUERTO = "8899"
+          $p = Start-Process -FilePath dist\SPIDERNET.exe -ArgumentList "--simulado","--sin-navegador" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            try { $r = Invoke-RestMethod -Uri http://127.0.0.1:8899/api/ping; if ($r.ok) { $ok = $true; break } } catch {}
+            Start-Sleep -Seconds 1
+          }
+          $html = (Invoke-WebRequest -Uri http://127.0.0.1:8899/ -UseBasicParsing).Content
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { throw "el panel no arranco" }
+          if ($html -notmatch "const I18N") { throw "falta el traductor en la pagina" }
+          Write-Host "panel OK ($($html.Length) bytes)"
+
+      - name: Prueba de humo de la .app (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          SPIDERNET_PUERTO=8899 dist/SPIDERNET.app/Contents/MacOS/SPIDERNET --simulado --sin-navegador &
+          for i in $(seq 1 40); do curl -s -m1 http://127.0.0.1:8899/api/ping && break; sleep 1; done
+          curl -s http://127.0.0.1:8899/ | grep -q "const I18N"
+          kill %1
+          dist/SPIDERNET.app/Contents/MacOS/SPIDERNET --version
+
+      - name: Empaquetar
+        shell: bash
+        run: |
+          VER=$(python -c "import sys; sys.path.insert(0, '.'); from spidernet.datos import VERSION; print(VERSION)")
+          mkdir salida
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp dist/SPIDERNET.exe "salida/SPIDERNET-$VER-windows.exe"
+          else
+            ditto -c -k --keepParent dist/SPIDERNET.app "salida/SPIDERNET-$VER-macos.zip"
+          fi
+          ls -la salida
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spidernet-${{ runner.os }}
+          path: salida/*
+
+      - name: Subir al release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" salida/* --clobber

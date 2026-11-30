@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spidernet import datos, multiping, plataforma, reglas, router as rt, universal  # noqa: E402
+from spidernet import actualizar, datos, multiping, plataforma, reglas, router as rt, universal  # noqa: E402
 
 NETSH_ES = """
 Hay 1 interfaz en el sistema:
@@ -322,6 +322,48 @@ class Idioma(unittest.TestCase):
         recs, notas = reglas.recomendar(sim.nvram(), None, {}, None, [])
         self.assertIn("Turn off WPS", [r.titulo for r in recs])
         self.assertTrue(any("DOUBLE NAT" in n for n in notas))
+
+
+class Cgnat(unittest.TestCase):
+    MAC = """traceroute to 1.1.1.1 (1.1.1.1), 6 hops max, 40 byte packets
+ 1  192.168.50.1  7.1 ms
+ 2  192.168.100.1  7.1 ms
+ 3  172.28.32.1  7.7 ms
+ 4  *
+ 5  201.174.149.17  53.6 ms
+"""
+    WIN_EN = """Tracing route to one.one.one.one [1.1.1.1]
+  1    <1 ms    <1 ms    <1 ms  192.168.1.1
+  2     3 ms     2 ms     3 ms  187.190.12.1
+  3     *        *        *     Request timed out.
+"""
+
+    def test_parsear(self):
+        self.assertEqual(plataforma.parsear_ruta(self.MAC), ["192.168.50.1", "192.168.100.1", "172.28.32.1", None, "201.174.149.17"])
+        self.assertEqual(plataforma.parsear_ruta(self.WIN_EN), ["192.168.1.1", "187.190.12.1", None])
+
+    def test_clasificar(self):
+        self.assertTrue(plataforma.es_cgnat(plataforma.parsear_ruta(self.MAC), "192.168.50.1"))
+        self.assertFalse(plataforma.es_cgnat(plataforma.parsear_ruta(self.WIN_EN), "192.168.1.1"))
+        self.assertTrue(plataforma.es_cgnat(["10.0.0.1", "100.72.1.1"], "10.0.0.1"))      # router de casa en 10.x
+        self.assertIsNone(plataforma.es_cgnat(["192.168.1.1", None, None]))
+        self.assertIsNone(plataforma.es_cgnat([]))
+
+    def test_consejo(self):
+        diag = {"ruta": {"saltos": [], "cgnat": True}}
+        cs, _ = universal.consejos(diag, {"router_ip": "192.168.1.1"}, "")
+        self.assertTrue(any("CGNAT" in c["titulo"] for c in cs))
+
+
+class Actualizar(unittest.TestCase):
+    def test_versiones(self):
+        self.assertTrue(actualizar.es_nueva("1.10.0", "1.9.3"))
+        self.assertTrue(actualizar.es_nueva("v2.0.0", "1.2.0"))
+        self.assertFalse(actualizar.es_nueva("v1.2.0", "1.2.0"))
+        self.assertFalse(actualizar.es_nueva("", "1.2.0"))
+
+    def test_desactivado(self):
+        self.assertEqual(actualizar.revisar({"buscar_actualizaciones": False})["activo"], False)
 
 if __name__ == "__main__":
     unittest.main()

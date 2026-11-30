@@ -195,6 +195,7 @@
   <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./estado_internet.sh<span class="cursor"></span></p>
   <h2>Estado de tu internet</h2>
   <p class="sub">medido desde esta computadora · diagnostica antes y después de optimizar para comparar</p>
+  <div id="aviso-version"></div>
   <div id="aviso-config"></div>
   <div class="grid" id="tiles"></div>
   <div class="card" data-t="DIAGNOSTICO_COMPLETO">
@@ -393,6 +394,7 @@
     <p style="margin-top:0" class="solo-uni">Cada 10 min revisa desde esta computadora tu router, internet, el DNS y los equipos marcados con 👁; cada noche (3 am) mide la velocidad; los lunes manda un reporte. <span class="mut">Funciona aunque el panel esté cerrado; la computadora debe estar encendida y en tu red (si es laptop y sales de casa, la vigilancia espera a que vuelvas).</span></p>
     <div class="fila"><button class="btn" id="b-rev" onclick="toggleRevision()">activar</button><span id="rev-estado" class="mut"></span></div>
     <label class="solo-uni" style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--txt);margin-top:14px"><input type="checkbox" id="f-nuevos" onchange="guardarNuevos()" style="width:auto"> avisarme cuando se conecte un equipo nuevo a mi red <span class="mut">(detecta intrusos; los celulares con "dirección privada" pueden aparecer como nuevos de vez en cuando)</span></label>
+    <label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--txt);margin-top:14px"><input type="checkbox" id="f-act" onchange="guardarAct()" style="width:auto"> avisarme cuando haya una versión nueva de SPIDERNET <span class="mut">(consulta GitHub al abrir el panel; nunca instala nada solo)</span></label>
     <div class="form solo-asus" style="margin-top:14px"><div><label>ip esperada del router (solo si usas dmz en el módem)</label><input type="text" id="f-wanip" placeholder="opcional" onchange="guardarWanIp()"></div></div>
     <p class="mut" style="margin:0">// tus datos (configuración, respaldos, reportes) se guardan en <span id="carpeta"></span></p>
   </div>
@@ -571,6 +573,8 @@ async function cargarEstado() {
     : "speedtest de Ookla corriendo en el propio router: mide tu internet sin el WiFi de por medio · ≈30 s · automática cada noche 3:00 am";
   $("#b-vel").textContent = UNI() ? "medir velocidad" : "medir velocidad real";
   $("#f-nuevos").checked = !!estado.avisar_nuevos;
+  $("#f-act").checked = estado.buscar_actualizaciones !== false;
+  if (!cargarEstado.versionRevisada) { cargarEstado.versionRevisada = true; revisarVersion(); }
   $("#c-uni-vig").textContent = estado.vigilados ? `// vigilando ${estado.vigilados} equipo${estado.vigilados > 1 ? "s" : ""}` : "// todavía no marcas ningún equipo";
   if (!estado.modo && !cargarEstado.yaDetectado) { cargarEstado.yaDetectado = true; detectar(false); }
   else if (estado.modo && !cargarEstado.yaDetectado) { cargarEstado.yaDetectado = true; detectar(true); }
@@ -852,6 +856,18 @@ function pintarSalud(s) {
       <span class="mut">${esc((s.fecha || "").replace("T", " "))}</span></div>`
     + (p.length ? p.map(x => `<div class="nota" style="border-color:var(--warn)">${esc(x)}</div>`).join("") : '<div class="ok" style="margin-top:8px">[OK] todo en orden</div>');
 }
+// ── versión nueva
+async function revisarVersion(forzar) {
+  try {
+    const r = await post("/api/actualizacion", {forzar: !!forzar});
+    $("#aviso-version").innerHTML = r.nueva ? `<div class="banner" style="border-color:var(--g);color:var(--g);background:#00ff6608">${T("Hay una versión nueva de SPIDERNET: v{v} (tienes v{a}).", {v: esc(r.version), a: esc(r.actual)})}
+      <a href="${esc(r.url)}" target="_blank" rel="noopener">${T("descargar")}</a></div>` : "";
+    if (r.nueva) log(T("versión nueva disponible: v{v}", {v: r.version}), "ok");
+    return r;
+  } catch (_) { return null; }
+}
+async function guardarAct() { try { await post("/api/config", {buscar_actualizaciones: $("#f-act").checked}); toast("guardado", "ok"); if ($("#f-act").checked) revisarVersion(true); else $("#aviso-version").innerHTML = ""; } catch (e) { toast(e.message, "bad"); } }
+
 // ── modo universal
 async function guardarNuevos() { try { await post("/api/config", {avisar_nuevos: $("#f-nuevos").checked}); toast("guardado", "ok"); } catch (e) { toast(e.message, "bad"); } }
 async function elegirModo(m) {

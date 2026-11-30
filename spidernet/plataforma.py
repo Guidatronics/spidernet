@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ES_WIN = sys.platform.startswith("win")
+EMPAQUETADO = getattr(sys, "frozen", False)          # ejecutable hecho con PyInstaller (no necesita Python)
 ES_MAC = sys.platform == "darwin"
 SIN_VENTANA = 0x08000000 if ES_WIN else 0          # CREATE_NO_WINDOW: que no parpadeen consolas en Windows
 CODIFICACION = "oem" if ES_WIN else "utf-8"         # netsh/powershell escriben en la página de códigos OEM
@@ -402,6 +403,48 @@ def mac_privada(mac):
         return False
 
 
+
+# ───────────────────────── ruta a internet (CGNAT) ─────────────────────────
+def ruta_internet(destino="1.1.1.1", saltos=6):
+    """IPs de los primeros saltos hacia internet (None donde no hubo respuesta)."""
+    if ES_WIN:
+        _, out, _ = run(["tracert", "-d", "-h", str(saltos), "-w", "800", destino], timeout=60)
+    elif shutil.which("traceroute"):
+        _, out, _ = run(["traceroute", "-n", "-q", "1", "-w", "1", "-m", str(saltos), destino], timeout=60)
+    else:
+        return []
+    return parsear_ruta(out)
+
+
+def parsear_ruta(out):
+    """Salida de traceroute (macOS/Linux) o tracert (Windows, cualquier idioma) → lista de IPs por salto."""
+    ruta = []
+    for linea in out.splitlines():
+        if not re.match(r"^\s*\d+\s", linea):
+            continue
+        ips = re.findall(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])", linea)
+        ruta.append(ips[-1] if ips else None)
+    return ruta
+
+
+def es_cgnat(ruta, puerta=None):
+    """True si el primer salto del proveedor (después de tu router y del módem de casa) es una dirección
+    privada o 100.64/10: tu proveedor comparte tu IP pública con otros clientes. None si no se sabe."""
+    import ipaddress
+    casa = True
+    for ip in ruta:
+        if ip is None:
+            if not casa:
+                return None
+            continue
+        if casa and (ip == puerta or ip.startswith("192.168.")):
+            continue
+        casa = False
+        a = ipaddress.ip_address(ip)
+        return a.is_private or a in ipaddress.ip_network("100.64.0.0/10")
+    return None
+
+
 # ───────────────────────── prueba de velocidad del equipo ─────────────────────────
 def curl_bin():
     return shutil.which("curl.exe" if ES_WIN else "curl") or shutil.which("curl")
@@ -529,6 +572,13 @@ def _python_sin_ventana():
     return str(exe)
 
 
+def comando_salud(script):
+    """Cómo se lanza una revisión: con el ejecutable empaquetado, o con Python + spidernet.py."""
+    if EMPAQUETADO:
+        return [sys.executable, "salud"]
+    return [_python_sin_ventana(), str(Path(script).resolve()), "salud"]
+
+
 def programar_revision(activar, script, minutos=10):
     """Activa/desactiva la revisión automática: launchd en macOS, Programador de tareas en Windows."""
     script = str(Path(script).resolve())
@@ -544,7 +594,7 @@ def programar_revision(activar, script, minutos=10):
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>{ETIQUETA}</string>
-  <key>ProgramArguments</key><array><string>{_python_sin_ventana()}</string><string>{script}</string><string>salud</string></array>
+  <key>ProgramArguments</key><array>{"".join(f"<string>{x}</string>" for x in comando_salud(script))}</array>
   <key>StartInterval</key><integer>{minutos * 60}</integer>
   <key>RunAtLoad</key><true/>
 </dict></plist>
@@ -555,7 +605,7 @@ def programar_revision(activar, script, minutos=10):
         if not activar:
             run(["schtasks", "/Delete", "/F", "/TN", TAREA_WIN])
             return True, _tr("Revisión automática desactivada.", "Automatic check turned off.")
-        tr = f'"{_python_sin_ventana()}" "{script}" salud'
+        tr = " ".join(f'"{x}"' if " " in x or "\\" in x else x for x in comando_salud(script))
         rc, out, err = run(["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", str(minutos),
                             "/TN", TAREA_WIN, "/TR", tr])
         return rc == 0, _tr("Revisión automática activada (cada %d min).", "Automatic check turned on (every %d min).") % minutos if rc == 0 else (err or out)

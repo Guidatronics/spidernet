@@ -199,6 +199,27 @@ const I18N = [
   ["descargado {f} · copia en {c}", "downloaded {f} · copy in {c}"], ["tabla copiada: pégala en Excel, Sheets o un correo", "table copied: paste it into Excel, Sheets or an email"],
   ["no pude copiar al portapapeles: usa TXT o CSV", "couldn't copy to the clipboard: use TXT or CSV"],
 
+  // seguridad y acceso remoto
+  ["SEGURIDAD // AIPROTECTION", "SECURITY // AIPROTECTION"], ["ACCESO_REMOTO // VPN", "REMOTE_ACCESS // VPN"],
+  ["// amenazas que el router bloqueó (Trend Micro): sitios maliciosos, ataques a vulnerabilidades y equipos infectados · te aviso por Telegram de ataques e infectados",
+   "// threats the router blocked (Trend Micro): malicious sites, vulnerability attacks and infected devices · I alert you on Telegram about attacks and infections"],
+  ["cargando…", "loading…"], ["sin eventos de AiProtection (o aún no se copian del router)", "no AiProtection events (or not copied from the router yet)"],
+  ["sitios maliciosos", "malicious sites"], ["ataques", "attacks"], ["equipos infectados", "infected devices"], ["7 días", "7 days"], ["30 días", "30 days"],
+  ["// equipos con más bloqueos en 30 días", "// devices with the most blocks in 30 days"], ["// últimos bloqueos", "// latest blocks"],
+  ["ataque", "attack"], ["sitio malicioso", "malicious site"], ["equipo infectado", "infected device"], ["destino", "destination"],
+  ["// copia del router: {x}", "// copied from the router: {x}"], ["sin revisar", "not checked"], ["cgnat · ip compartida", "cgnat · shared ip"],
+  ["ip pública", "public ip"], ["ip pública {x}", "public ip {x}"], ["wireguard encendido", "wireguard on"], ["wireguard apagado", "wireguard off"],
+  ["nunca", "never"], ["cliente vpn", "vpn client"], ["última conexión", "last connection"],
+  ["Tienes IP pública: la VPN funciona desde fuera de casa.", "You have a public IP: the VPN works from outside your home."],
+  ["// ruta a internet: {r} · revisado {f}", "// path to the internet: {r} · checked {f}"],
+  ["leyendo AiProtection, CGNAT y VPN del router…", "reading AiProtection, CGNAT and VPN from the router…"], ["seguridad actualizada", "security updated"],
+
+  // versión nueva y CGNAT
+  ["Hay una versión nueva de SPIDERNET: v{v} (tienes v{a}).", "A new SPIDERNET version is available: v{v} (you have v{a})."], ["descargar", "download"],
+  ["versión nueva disponible: v{v}", "new version available: v{v}"],
+  ["avisarme cuando haya una versión nueva de SPIDERNET", "tell me when there's a new SPIDERNET version"],
+  ["(consulta GitHub al abrir el panel; nunca instala nada solo)", "(checks GitHub when the panel opens; never installs anything by itself)"],
+
   // ── historial
   ["Historial", "History"], ["diagnósticos y cambios aplicados al router", "diagnoses and changes applied to the router"],
   ["DIAGNOSTICOS", "DIAGNOSES"], ["CAMBIOS_APLICADOS", "APPLIED_CHANGES"], ["sin diagnósticos", "no diagnoses"], ["latencia carga", "loaded latency"],
@@ -274,11 +295,12 @@ const I18N = [
 ];
 
 let LANG = "es";
-const EXACTOS = new Map(), PATRONES = [];
+const EXACTOS = new Map(), PATRONES = [], INVERSO = new Map();     // INVERSO: inglés → español (para regresar)
 (function compilar() {
   const rxEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const [es, en] of I18N) {
     EXACTOS.set(es, en);
+    if (!/\{\w+\}/.test(es) && en && !INVERSO.has(en)) INVERSO.set(en, es);
     const conVars = /\{\w+\}/.test(es);
     if (!conVars && (es.length < 14 || !/\s/.test(es))) continue;          // cortos: solo coincidencia exacta
     const nombres = [], partes = es.split(/(\{\w+\})/);
@@ -310,6 +332,11 @@ function tx(s) {
 }
 const T = (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "") : s;        // arma el texto en español; tx() lo traduce
 
+// texto en español a partir del original guardado (si el original nació en inglés, se regresa con INVERSO)
+function aEspanol(s) {
+  const t = (s || "").trim();
+  return t && !EXACTOS.has(t) && INVERSO.has(t) ? s.replace(t, INVERSO.get(t)) : s;
+}
 const ATTRS = ["data-t", "placeholder", "title", "aria-label"];
 const NO_TRADUCIR = "script,style,pre,textarea,[data-no-t]";
 function trNodo(n) {
@@ -317,7 +344,7 @@ function trNodo(n) {
     const p = n.parentElement;
     if (!p || p.closest(NO_TRADUCIR)) return;
     if (n.__es === undefined || (n.nodeValue !== n.__en && n.nodeValue !== n.__es)) n.__es = n.nodeValue;
-    const v = LANG === "en" ? tx(n.__es) : n.__es;
+    const v = LANG === "en" ? tx(n.__es) : aEspanol(n.__es);
     n.__en = v;
     if (n.nodeValue !== v) n.nodeValue = v;
   } else if (n.nodeType === 1) {
@@ -326,7 +353,7 @@ function trNodo(n) {
       if (!n.hasAttribute(a)) continue;
       const actual = n.getAttribute(a);
       if (n["__es_" + a] === undefined || (actual !== n["__en_" + a] && actual !== n["__es_" + a])) n["__es_" + a] = actual;
-      const v = LANG === "en" ? tx(n["__es_" + a]) : n["__es_" + a];
+      const v = LANG === "en" ? tx(n["__es_" + a]) : aEspanol(n["__es_" + a]);
       n["__en_" + a] = v;
       if (actual !== v) n.setAttribute(a, v);
     }

@@ -24,7 +24,7 @@ SPIDERNET is a hacker-terminal style web panel that runs **only on your computer
 Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET never logs into your router: it measures everything from your computer and tells you, step by step **for your router's brand**, what to change.
 
 - 🩺 **Diagnoses** your connection: speed vs. your plan, latency **under load** (bufferbloat), Wi-Fi band/signal/link rate, packet loss, jitter and the fastest DNS for you.
-- 🔎 **Detects your router's brand and model** from its login page.
+- 🔎 **Detects your router's brand and model** from its login page — and whether your provider puts you behind **CGNAT** (a shared IP that blocks VPNs and remote access), with how to ask for a public IP.
 - 📋 **Lists every device on your network**, lets you name them and alerts you when an **unknown device joins** (intruder detection).
 - 📶 **Scans your neighbours' Wi-Fi** and finds the least crowded 2.4 GHz channel and 5 GHz channel group.
 - 💡 **Prioritised advice** with menu paths for your brand (where QoS, channel, DNS, DMZ, WPS… live).
@@ -32,6 +32,7 @@ Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear
 - 📶 **Multi-ping:** ping many hosts and IPs every N seconds (or a TCP port for devices that block ping) and watch successes, failures and average time in a table — export to **TXT, CSV or Excel**, or copy it.
 
 <p align="center"><img src="docs/consejos_en.jpg" width="820" alt="Prioritised advice for your router brand (English UI)"></p>
+<p align="center"><img src="docs/cgnat_en.jpg" width="820" alt="CGNAT detected: how to ask your provider for a public IP"></p>
 
 ### ⚡ ASUS mode — full auto-tuning
 Everything above, plus SPIDERNET **talks to your ASUS router over SSH**:
@@ -56,20 +57,27 @@ Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block
 |---|---|
 | Computer | **macOS 11+** or **Windows 10/11** |
 | Router | **Universal mode:** any router or modem. **ASUS mode:** ASUS with official firmware (Asuswrt 3.0.0.4 / 3.0.0.6) or **Asuswrt-Merlin**, with SSH; AiMesh nodes supported; best on Broadcom-based models (RT-AX/GT-AX/ZenWiFi XT/ET…) |
-| Python | 3.9+ (the installer helps you get it) — no extra packages |
+| Python | **Not needed** with the ready-made program (`.exe` / `.app`). Only the source ZIP needs Python 3.9+ (no extra packages) |
 
-## 🚀 Install (3 steps)
+## 🚀 Install
 
-1. Download the latest **ZIP** from [Releases](../../releases) and unzip it.
-2. Double-click the installer:
-   - **macOS:** `instalar_mac.command` (if macOS blocks it: right-click → Open → Open)
-   - **Windows:** `instalar_windows.bat` (if SmartScreen appears: More info → Run anyway)
-3. The panel opens in your browser and detects your router. Pick your mode (step 0):
+**Easiest — no Python needed.** From [Releases](../../releases/latest) download:
+
+| | File | First run |
+|---|---|---|
+| **Windows 10/11** | `SPIDERNET-x.y.z-windows.exe` | Put it in a folder you'll keep (e.g. *Documents*) and double-click. If SmartScreen appears: **More info → Run anyway**. |
+| **macOS 11+** (Apple Silicon) | `SPIDERNET-x.y.z-macos.zip` | Unzip, drag **SPIDERNET** to *Applications*, then **right-click → Open → Open** (or *System Settings → Privacy & Security → Open Anyway*). |
+
+The program has no window of its own: it opens the panel in your browser. Keep it in the same place after turning on the 24/7 watchdog (the scheduled check points to it).
+
+**Alternative — source ZIP (needs Python 3.9+):** download `SPIDERNET-x.y.z.zip`, unzip it and double-click `instalar_mac.command` (macOS) or `instalar_windows.bat` (Windows). It also works on Intel Macs.
+
+**Then (≈1–3 minutes):** the panel opens in your browser and detects your router. Pick your mode (step 0):
    - **Any router (universal):** enter your plan's speed, then mark the devices you want watched (👁). ≈1 minute.
    - **ASUS (full):** enter your router user (not the password) and plan, enable SSH on the router (*Administration → System*: SSH **LAN only**, password login **No**), paste the key SPIDERNET generated and test the connection — it detects your mesh automatically. ≈3 minutes.
    - Then, for both: *(optional)* alerts on Telegram (create a bot with @BotFather, paste the token, press *link*) and *(optional)* the 24/7 watchdog.
 
-A **SPIDERNET** shortcut is created on your desktop. Want to look around first? Run `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) to use **fake data** (choose either mode in Configuration).
+With the source ZIP a **SPIDERNET** shortcut is created on your desktop. Want to look around first? Run `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) to use **fake data** (choose either mode in Configuration).
 
 ## 🛡️ Safety first
 
@@ -95,7 +103,9 @@ Plus advice it can't apply for you: double NAT (and how to fix it with your mode
 - **Why are some devices missing from the list?** Phones in standby often don't answer; devices behind a Wi-Fi extender may share one MAC (shown as *via extender*). Networks bigger than /24 are only partially scanned.
 - **Windows 11 asks for Location to scan Wi-Fi.** That's a Windows rule for any Wi-Fi scanner: Settings → Privacy → Location → on.
 - **Does it need to stay open?** No. The 24/7 watchdog runs on its own (launchd on macOS, Task Scheduler on Windows). The computer must be on.
-- **Uninstall:** run `desinstalar_mac.command` / `desinstalar_windows.bat`. Your data stays in `~/.spidernet` (delete it if you want). You can then disable SSH on the router.
+- **Windows Defender / my antivirus flags the `.exe`.** Unsigned programs built with PyInstaller sometimes get false positives. The `.exe` is built automatically by GitHub Actions from the code in this repo (see `.github/workflows`); you can also use the source ZIP instead.
+- **Does it connect to anything on the internet?** Only for measurements (speed test, DNS, ping), Telegram if you turn it on, and a check of GitHub's latest release when the panel opens (you can turn that off in Settings). It never installs anything by itself.
+- **Uninstall:** turn off the watchdog in Settings and delete the program (with the source ZIP: run `desinstalar_mac.command` / `desinstalar_windows.bat`). Your data stays in `~/.spidernet` (delete it if you want). You can then disable SSH on the router.
 
 ## 🗺️ Roadmap
 

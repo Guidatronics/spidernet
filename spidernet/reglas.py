@@ -56,6 +56,12 @@ def diagnostico(cfg, dns_extra=None, progreso=print):
     progreso("Comparando servidores DNS…")
     d["dns"] = benchmark_dns(dns_extra)
     d["dispositivos_vistos"] = plataforma.contar_dispositivos()
+    progreso("Revisando la ruta a internet (CGNAT)…")
+    try:
+        ruta = plataforma.ruta_internet()
+        d["ruta"] = {"saltos": ruta, "cgnat": plataforma.es_cgnat(ruta, cfg.get("router_ip"))}
+    except Exception:
+        d["ruta"] = {"saltos": [], "cgnat": None}
     datos.REPORTES.mkdir(parents=True, exist_ok=True)
     (datos.REPORTES / f"diagnostico_{d['fecha']}.json").write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8")
     return d
@@ -225,6 +231,13 @@ def recomendar(nv, diag, cfg, escaneo=None, clientes=None):
                         "(strict/moderate NAT) and calls. Fix: ask for the modem in bridge mode or enable on the modem "
                         f"the DMZ towards {wan_ip} (and type that IP in Settings → step 5). DON'T set a static IP on the router's WAN: many modems only give internet "
                         "to the IPs they hand out."))
+    if ((diag or {}).get("ruta") or {}).get("cgnat"):
+        notas.append(tr("CGNAT: tu proveedor comparte tu IP pública con otros clientes. Desde fuera no se puede entrar a tu casa "
+                        "(VPN, abrir puertos, cámaras sin nube) y algunas consolas quedan en NAT estricto. Pide a tu proveedor una "
+                        "IP pública (suele ser gratis): después funciona la VPN del router ASUS.",
+                        "CGNAT: your provider shares your public IP with other customers. Nothing from outside can reach your home "
+                        "(VPN, port forwarding, cameras without a cloud) and some consoles get strict NAT. Ask your provider for a "
+                        "public IP (often free): then the ASUS router's VPN works."))
     for c in clientes:
         if c["es_nodo"] and c["rssi"] is not None and c["rssi"] < -75:
             notas.append(tr(f"Un nodo AiMesh se enlaza con solo {c['rssi']} dBm: acércalo al router, o en la app ASUS elige "
