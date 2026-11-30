@@ -12,6 +12,7 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
   <img alt="Windows" src="https://img.shields.io/badge/Windows%2010%2F11-compatible-00ff66?style=flat-square">
   <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B-00ff66?style=flat-square">
   <img alt="Licencia" src="https://img.shields.io/badge/licencia-MIT-00ff66?style=flat-square">
+  <a href="https://paypal.me/FranciscoGuida1"><img alt="Donar con PayPal" src="https://img.shields.io/badge/PayPal-Donar-00ff66?style=flat-square&logo=paypal&logoColor=white"></a>
 </p>
 
 <p align="center"><img src="docs/panel.jpg" width="820" alt="panel de SPIDERNET"></p>
@@ -112,6 +113,14 @@ Linux · ajuste automático para OpenWrt · gráficas del historial de ping · g
 ## 🤝 Contribuir
 
 Issues y pull requests son bienvenidos, sobre todo pruebas con otros modelos ASUS, módems de proveedor (para que la guía por marca tenga rutas de menú más exactas) y configuraciones de Windows. Nunca pegues en un issue tus archivos de `~/.spidernet` ni respaldos del router: contienen las contraseñas de tu WiFi.
+
+## 💚 Apoya el proyecto
+
+SPIDERNET es gratis y lo seguirá siendo. Si te ayudó con tu red, puedes invitarme un café:
+
+[![Donar con PayPal](https://img.shields.io/badge/PayPal-Donar-00ff66?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FranciscoGuida1)
+
+Darle una estrella ⭐ al repositorio y contar cómo te funcionó con tu router también ayuda mucho.
 
 ## 📜 Licencia
 

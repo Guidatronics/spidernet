@@ -12,6 +12,7 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
   <img alt="Windows" src="https://img.shields.io/badge/Windows%2010%2F11-supported-00ff66?style=flat-square">
   <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B-00ff66?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-00ff66?style=flat-square">
+  <a href="https://paypal.me/FranciscoGuida1"><img alt="Donate with PayPal" src="https://img.shields.io/badge/PayPal-Donate-00ff66?style=flat-square&logo=paypal&logoColor=white"></a>
 </p>
 
 <p align="center"><img src="docs/panel.jpg" width="820" alt="SPIDERNET panel"></p>
@@ -114,6 +115,14 @@ Linux · automatic tuning for OpenWrt · ping history graphs · graphs of the ni
 ## 🤝 Contributing
 
 Issues and pull requests are welcome — especially test reports with different ASUS models, ISP modems (so the brand guide gets more exact menu paths) and Windows setups. Please never paste your `~/.spidernet` files or router backups in an issue: they contain your Wi-Fi passwords.
+
+## 💚 Support the project
+
+SPIDERNET is free and always will be. If it helped your home network, you can buy me a coffee:
+
+[![Donate with PayPal](https://img.shields.io/badge/PayPal-Donate-00ff66?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FranciscoGuida1)
+
+Starring ⭐ the repo and reporting how it works with your router also help a lot.
 
 ## 📜 License
 
