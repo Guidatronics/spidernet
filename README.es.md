@@ -16,7 +16,7 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
 
 <p align="center"><img src="docs/panel.jpg" width="820" alt="panel de SPIDERNET"></p>
 
-SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**. Tiene dos modos:
+SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**, en **español o inglés** (botón **ES | EN** arriba). Tiene dos modos:
 
 ### 🌐 Modo universal: cualquier router o módem
 Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET nunca entra a tu router: mide todo desde tu computadora y te dice, paso a paso **para la marca de tu router**, qué cambiar.
@@ -27,6 +27,7 @@ Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDE
 - 📶 **Escanea el WiFi de tus vecinos** y encuentra el canal de 2.4 GHz y el grupo de 5 GHz con menos interferencia.
 - 💡 **Consejos priorizados** con la ruta del menú para tu marca (dónde está el QoS, el canal, el DNS, el DMZ, el WPS…).
 - 🔔 **Vigilancia 24/7** desde la computadora: router, internet y DNS funcionando, y los equipos que marques (cámaras, enchufes, consola) siguen conectados.
+- 📶 **Ping múltiple:** ping a muchos hosts e IPs cada N segundos (o a un puerto TCP para equipos que bloquean el ping) con éxitos, fallos y tiempo promedio en una tabla; exporta a **TXT, CSV o Excel**, o cópiala.
 
 <p align="center"><img src="docs/consejos.jpg" width="820" alt="Consejos priorizados para tu marca de router"></p>
 
@@ -91,7 +92,7 @@ Y consejos que no puede aplicar por ti: doble NAT (y cómo resolverlo con el DMZ
 
 ## 🗺️ Próximamente
 
-Interfaz en inglés · Linux · ajuste automático para OpenWrt · gráficas del historial de velocidad · tráfico por equipo.
+Linux · ajuste automático para OpenWrt · gráficas del historial de ping · gráficas del historial de velocidad · tráfico por equipo.
 
 ## 🤝 Contribuir
 

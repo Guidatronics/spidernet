@@ -16,7 +16,7 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
 
 <p align="center"><img src="docs/panel.jpg" width="820" alt="SPIDERNET panel"></p>
 
-> **Interface language:** Spanish (English UI is on the roadmap). The docs are bilingual.
+> **Interface language:** Spanish or English — switch with the **ES | EN** button in the header (advice and alerts change too).
 
 SPIDERNET is a hacker-terminal style web panel that runs **only on your computer**. It has two modes:
 
@@ -29,6 +29,7 @@ Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear
 - 📶 **Scans your neighbours' Wi-Fi** and finds the least crowded 2.4 GHz channel and 5 GHz channel group.
 - 💡 **Prioritised advice** with menu paths for your brand (where QoS, channel, DNS, DMZ, WPS… live).
 - 🔔 **24/7 watchdog** from your computer: router, internet and DNS up, and the devices you mark (cameras, plugs, console) still connected.
+- 📶 **Multi-ping:** ping many hosts and IPs every N seconds (or a TCP port for devices that block ping) and watch successes, failures and average time in a table — export to **TXT, CSV or Excel**, or copy it.
 
 <p align="center"><img src="docs/consejos.jpg" width="820" alt="Prioritised advice for your router brand"></p>
 
@@ -93,7 +94,7 @@ Plus advice it can't apply for you: double NAT (and how to fix it with your mode
 
 ## 🗺️ Roadmap
 
-English UI · Linux · automatic tuning for OpenWrt · graphs of the nightly speed history · per-device traffic.
+Linux · automatic tuning for OpenWrt · ping history graphs · graphs of the nightly speed history · per-device traffic.
 
 ## 🤝 Contributing
 

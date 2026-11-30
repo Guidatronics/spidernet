@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPIDERNET // net-ops</title>
+<!--I18N-->
 <style>
   :root{
     --bg:#030806; --panel:#071209; --line:#0f3a1d; --line2:#1c6b37;
@@ -133,6 +134,16 @@
   .creditos .or{color:var(--gt-or)}
   #toast{position:fixed;bottom:124px;right:20px;background:#020604;border:1px solid var(--g);padding:10px 14px;max-width:420px;display:none;z-index:40;box-shadow:0 0 20px #00ff6630}
   #toast::before{content:"> ";color:var(--g)}
+  /* idioma */
+  .idioma{display:inline-flex;border:1px solid var(--line2)} .idioma button{all:unset;cursor:pointer;padding:1px 7px;font-size:11px;font-weight:700;color:var(--gm);letter-spacing:.08em}
+  .idioma button.on{background:var(--g);color:#000} .idioma button:hover:not(.on){color:var(--g)}
+  /* ping múltiple */
+  textarea{width:100%;background:#020503;color:var(--g);border:1px solid var(--line2);padding:8px 10px;font:inherit;caret-color:var(--g);outline:none;resize:vertical}
+  textarea:focus{border-color:var(--g);box-shadow:0 0 10px #00ff6640}
+  .ping-conf{display:grid;grid-template-columns:1fr 220px;gap:18px} .ping-lado{display:flex;flex-direction:column;gap:10px} .ping-lado .btn{justify-content:center}
+  .ayuda{font-size:12px;margin:6px 0 0} .ayuda code,.ayuda b{color:var(--cy)}
+  .spark{font-size:12px;letter-spacing:-1px;white-space:nowrap} .spark .x{color:var(--bad)}
+  @media (max-width:900px){.ping-conf{grid-template-columns:1fr}}
   /* modo asus / universal */
   body:not(.m-uni) .solo-uni{display:none!important}
   body:not(.m-asus) .solo-asus{display:none!important}
@@ -163,7 +174,7 @@
 
 <header>
   <div class="logo"><span class="gt-mini"></span><span>SPIDER<span>NET</span> // NET-OPS</span><span class="ver" id="h-ver"></span><span class="by">by GUIDATRONICS</span></div>
-  <div class="stat"><span>ESTADO: <b id="h-est">…</b></span><span>ROUTER: <b id="h-ip">…</b></span><span>PLAN: <b id="h-plan">…</b></span><span id="h-reloj"></span></div>
+  <div class="stat"><span class="idioma" data-no-t><button data-lang="es" onclick="cambiarIdioma('es')">ES</button><button data-lang="en" onclick="cambiarIdioma('en')">EN</button></span><span>ESTADO: <b id="h-est">…</b></span><span>ROUTER: <b id="h-ip">…</b></span><span>PLAN: <b id="h-plan">…</b></span><span id="h-reloj"></span></div>
 </header>
 
 <nav>
@@ -172,6 +183,7 @@
   <button data-v="router" id="nav-router">router_y_equipos</button>
   <button data-v="optimizar">optimizar</button>
   <button data-v="monitor">monitor_en_vivo</button>
+  <button data-v="ping">ping_multiple</button>
   <button data-v="historial">historial</button>
   <button data-v="config">configuracion</button>
   <div class="pie"><div id="modo"></div><br><button class="btn sec" style="font-size:11px;padding:5px 8px" onclick="salir()">salir</button></div>
@@ -281,6 +293,35 @@
   </div>
 </section>
 
+<section class="vista" id="v-ping">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ping --hosts lista.txt --cada 5s<span class="cursor"></span></p>
+  <h2>Ping múltiple</h2>
+  <p class="sub">ping automático a varios hosts e IPs cada cierto tiempo · éxitos, fallos y tiempo promedio · exporta a TXT, CSV o Excel</p>
+  <div class="card" data-t="HOSTS">
+    <div class="ping-conf">
+      <div>
+        <label>hosts o ips (uno por renglón)</label>
+        <textarea id="p-hosts" rows="7" spellcheck="false" placeholder="8.8.8.8&#10;google.com&#10;Cámara = 192.168.1.20&#10;192.168.1.10:554"></textarea>
+        <p class="mut ayuda">// formatos: <code>8.8.8.8</code> · <code>google.com</code> · <code>Nombre = 192.168.1.20</code> (con nombre) · <code>192.168.1.10:554</code> (por puerto TCP, para equipos que no responden ping)</p>
+      </div>
+      <div class="ping-lado">
+        <div><label>intervalo (segundos)</label><input type="number" id="p-int" min="1" max="3600" step="1" value="5"></div>
+        <div><label>tiempo de espera (ms)</label><input type="number" id="p-to" min="200" max="5000" step="100" value="1000"></div>
+        <button class="btn" id="b-ping" onclick="togglePing()">iniciar</button>
+        <button class="btn sec" onclick="guardarHosts()">guardar lista</button>
+        <button class="btn sec" onclick="reiniciarPing()">reiniciar contadores</button>
+      </div>
+    </div>
+  </div>
+  <div class="card" data-t="RESULTADOS">
+    <div class="fila" style="justify-content:space-between;margin-bottom:10px">
+      <div class="fila"><span class="pill p-mut" id="p-estado">detenido</span><span class="mut" id="p-resumen"></span></div>
+      <div class="fila"><button class="btn sec" onclick="copiarPing()">copiar</button><button class="btn sec" onclick="exportarPing('txt')">txt</button><button class="btn sec" onclick="exportarPing('csv')">csv</button><button class="btn sec" onclick="exportarPing('xlsx')">excel</button></div>
+    </div>
+    <div id="p-tabla" class="vacio">escribe tus hosts y pulsa INICIAR</div>
+  </div>
+</section>
+
 <section class="vista" id="v-historial">
   <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ cat historial.log<span class="cursor"></span></p>
   <h2>Historial</h2>
@@ -363,6 +404,14 @@
 
 <script>
 const TOKEN = "__TOKEN__";
+async function cambiarIdioma(l) {
+  aplicarIdioma(l);
+  try { await post("/api/config", {idioma: LANG}); } catch (_) {}
+  // lo que genera el servidor (consejos, recomendaciones) se vuelve a pedir en el idioma nuevo
+  if (consejosActuales.length) cargarConsejos();
+  if (recsActuales.length) cargarRecs();
+  log(LANG === "en" ? "language: English" : "idioma: español", "ok");
+}
 let estado = {}, recsActuales = [], monTimer = null;
 
 const $ = s => document.querySelector(s);
@@ -485,6 +534,7 @@ document.querySelectorAll(".gt-mini").forEach(e => e.innerHTML = logoSVG());
 // ── arranque
 function cerrarBoot() { $("#boot").classList.add("fuera"); }
 async function arranque() {
+  aplicarIdioma(LANG);
   const l = $("#boot-l"); const linea = (t, c="") => { const d = document.createElement("div"); d.className = c; d.textContent = t; l.appendChild(d); };
   for (const t of ["> cargando módulos de diagnóstico ... [OK]", "> abriendo canal local seguro ... [OK]", "> leyendo configuración ..."]) {
     linea(t); await new Promise(z => setTimeout(z, 150)); }
@@ -501,6 +551,7 @@ function ir(v) {
   document.querySelectorAll("nav button[data-v]").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
   if (v === "historial") cargarHistorial();
+  if (v === "ping") cargarPing();
   if (v === "router" && estado.modo === "universal" && !ir.equiposCargados) { ir.equiposCargados = true; cargarEquipos(); }
 }
 const UNI = () => estado.modo === "universal";
@@ -508,6 +559,7 @@ setInterval(() => $("#h-reloj").textContent = hora(), 1000);
 
 async function cargarEstado() {
   estado = await post("/api/estado");
+  if (estado.idioma && estado.idioma !== LANG) aplicarIdioma(estado.idioma);
   document.body.classList.remove("m-none", "m-asus", "m-uni");
   document.body.classList.add(estado.modo === "universal" ? "m-uni" : estado.modo === "asus" ? "m-asus" : "m-none");
   $("#op-asus").classList.toggle("on", estado.modo === "asus"); $("#op-universal").classList.toggle("on", estado.modo === "universal");
@@ -628,7 +680,7 @@ async function ignorar(mac, si) {
 }
 
 async function escanear() {
-  if (!confirm("El escaneo puede cortar el WiFi de 2.4 GHz unos segundos. ¿Continuar?")) return;
+  if (!confirm(tx("El escaneo puede cortar el WiFi de 2.4 GHz unos segundos. ¿Continuar?"))) return;
   await ocupado($("#b-esc"), async () => {
     log("escaneando redes vecinas en 2.4 GHz…");
     const r = await post("/api/escanear");
@@ -859,7 +911,7 @@ async function vigilar(i) {
   catch (e) { toast(e.message, "bad"); }
 }
 async function renombrar(i) {
-  const x = equiposActuales[i]; const n = prompt(`Nombre para ${x.ip} (${x.mac}):`, x.alias || x.nombre || ""); if (n === null) return;
+  const x = equiposActuales[i]; const n = prompt(tx(`Nombre para ${x.ip} (${x.mac}):`), x.alias || x.nombre || ""); if (n === null) return;
   try { await post("/api/equipo", {clave: x.clave, alias: n}); x.alias = n.trim(); x.nombre = x.alias || x.host; pintarEquipos(equiposActuales); toast("nombre guardado", "ok"); }
   catch (e) { toast(e.message, "bad"); }
 }
@@ -908,9 +960,77 @@ function pintarConsejos() {
     : '<div class="vacio ok">sin consejos en esta categoría [OK]</div>');
 }
 
+// ── ping múltiple
+let pingTimer = null, pingDatos = null;
+async function cargarPing() {
+  try { pingDatos = await post("/api/ping"); if (!$("#p-hosts").dataset.editado) $("#p-hosts").value = pingDatos.texto;
+    $("#p-int").value = pingDatos.intervalo; $("#p-to").value = pingDatos.timeout_ms; pintarPing(); vigilarPing(); }
+  catch (e) { toast(e.message, "bad"); }
+}
+function vigilarPing() {
+  clearInterval(pingTimer);
+  if (pingDatos && pingDatos.activo) pingTimer = setInterval(async () => {
+    const r = await post("/api/ping").catch(() => null); if (!r) return; pingDatos = r; pintarPing(); if (!r.activo) clearInterval(pingTimer); }, 1000);
+}
+async function guardarHosts(silencioso) {
+  const r = await post("/api/ping/config", {texto: $("#p-hosts").value, intervalo: $("#p-int").value, timeout_ms: $("#p-to").value});
+  pingDatos = r; delete $("#p-hosts").dataset.editado; $("#p-hosts").value = r.texto; pintarPing();
+  if (r.invalidos.length) toast(T("renglones ignorados (no son host ni IP): {x}", {x: r.invalidos.join(", ")}), "warn");
+  else if (!silencioso) toast(T("lista guardada: {n} hosts", {n: r.filas.length}), "ok");
+  return r;
+}
+async function togglePing() {
+  try {
+    if (pingDatos && pingDatos.activo) { pingDatos = await post("/api/ping/detener"); log(T("ping múltiple detenido")); }
+    else { await guardarHosts(true); pingDatos = await post("/api/ping/iniciar");
+      log(T("ping múltiple: {n} hosts cada {s} s", {n: pingDatos.filas.length, s: pingDatos.intervalo}), "ok"); }
+    pintarPing(); vigilarPing();
+  } catch (e) { toast(e.message, "bad"); }
+}
+async function reiniciarPing() { try { pingDatos = await post("/api/ping/reiniciar"); pintarPing(); toast(T("contadores en cero"), "ok"); } catch (e) { toast(e.message, "bad"); } }
+function spark(h) {
+  const b = "▁▂▃▄▅▆▇█", ok = h.filter(x => x != null), max = Math.max(...ok, 1);
+  return h.slice(-30).map(x => x == null ? '<span class="x">×</span>' : b[Math.min(7, Math.floor(x / max * 7.99))]).join("");
+}
+function pintarPing() {
+  const d = pingDatos; if (!d) return;
+  $("#b-ping").textContent = T(d.activo ? "detener" : "iniciar");
+  $("#p-estado").textContent = T(d.activo ? "midiendo" : "detenido"); $("#p-estado").className = "pill " + (d.activo ? "p-ok" : "p-mut");
+  const f = d.filas, caidos = f.filter(x => x.estado === "caido").length, fallan = f.filter(x => x.estado === "falla").length;
+  $("#p-resumen").innerHTML = f.length ? T("{h} hosts · cada {s} s · ronda {r}", {h: f.length, s: d.intervalo, r: d.ronda})
+    + (caidos ? ` · <span class="bad">${T("{n} caídos", {n: caidos})}</span>` : "") + (fallan ? ` · <span class="warn">${T("{n} con fallas", {n: fallan})}</span>` : "") : "";
+  if (!f.length) { $("#p-tabla").className = "vacio"; $("#p-tabla").textContent = T("escribe tus hosts y pulsa INICIAR"); return; }
+  const est = {esperando: ["p-mut", "esperando"], ok: ["p-ok", "ok"], falla: ["p-warn", "falla"], caido: ["p-bad", "caído"]};
+  const ms = v => v == null ? "—" : fmt(v, v < 10 ? 1 : 0);
+  $("#p-tabla").className = "";
+  $("#p-tabla").innerHTML = `<table><tr><th>${T("host")}</th><th>ip</th><th>${T("estado")}</th><th>${T("enviados")}</th><th>${T("éxitos")}</th><th>${T("fallos")}</th><th>${T("pérdida")}</th><th>${T("promedio")}</th><th>${T("mín")}</th><th>${T("máx")}</th><th>${T("último")}</th><th>${T("últimos 30")}</th></tr>${f.map(x => {
+    const [cls, txt] = est[x.estado]; const pc = x.perdida == null ? "" : x.perdida === 0 ? "ok" : x.perdida < 10 ? "warn" : "bad";
+    return `<tr><td>${x.etiqueta ? `<b>${esc(x.etiqueta)}</b> <span class="mut">${esc(x.host)}</span>` : esc(x.host)}${x.metodo !== "ICMP" ? ` <span class="pill p-mut">${esc(x.metodo)}</span>` : ""}</td>
+      <td class="mut">${esc(x.ip || (x.error === "dns" ? T("sin resolver") : "—"))}</td><td><span class="pill ${cls}">${T(txt)}</span></td>
+      <td>${x.enviados}</td><td class="ok">${x.ok}</td><td class="${x.fallos ? "bad" : "mut"}">${x.fallos}</td><td class="${pc}">${x.perdida == null ? "—" : fmt(x.perdida, 1) + "%"}</td>
+      <td><b>${ms(x.promedio)}</b>${x.promedio != null ? " ms" : ""}</td><td class="mut">${ms(x.minimo)}</td><td class="mut">${ms(x.maximo)}</td><td>${ms(x.ultimo)}</td><td class="spark">${spark(x.historia)}</td></tr>`; }).join("")}</table>`;
+}
+async function exportarPing(formato) {
+  try {
+    const r = await fetch("/api/ping/exportar", {method: "POST", headers: {"Content-Type": "application/json", "X-Panel-Token": TOKEN}, body: JSON.stringify({formato})});
+    if (!r.ok) throw new Error(r.statusText);
+    const blob = await r.blob(), a = document.createElement("a"), nombre = r.headers.get("X-Archivo");
+    a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(T("descargado {f} · copia en {c}", {f: nombre, c: r.headers.get("X-Copia")}), "ok");
+  } catch (e) { toast(e.message, "bad"); }
+}
+async function copiarPing() {
+  try {
+    const r = await fetch("/api/ping/exportar", {method: "POST", headers: {"Content-Type": "application/json", "X-Panel-Token": TOKEN}, body: JSON.stringify({formato: "tsv"})});
+    try { await navigator.clipboard.writeText(await r.text()); } catch (_) { await post("/api/ping/copiar"); }
+    toast(T("tabla copiada: pégala en Excel, Sheets o un correo"), "ok");
+  } catch (e) { toast(T("no pude copiar al portapapeles: usa TXT o CSV"), "bad"); }
+}
+document.addEventListener("input", e => { if (e.target.id === "p-hosts") e.target.dataset.editado = "1"; });
+
 function copiar() { navigator.clipboard.writeText($("#l-llave").textContent); toast("llave copiada", "ok"); }
 function abrirRouter() { window.open("http://" + $("#f-ip").value, "_blank"); }
-async function salir() { if (!confirm("¿Cerrar el panel?")) return; await post("/api/salir").catch(() => {}); document.body.innerHTML = '<main><p class="prompt">$ exit</p><h2>sesión terminada</h2><p class="sub">ábrelo de nuevo desde el ícono del escritorio</p></main>'; }
+async function salir() { if (!confirm(tx("¿Cerrar el panel?"))) return; await post("/api/salir").catch(() => {}); document.body.innerHTML = '<main><p class="prompt">$ exit</p><h2>sesión terminada</h2><p class="sub">ábrelo de nuevo desde el ícono del escritorio</p></main>'; }
 
 dibujar([]); arranque();
 </script>

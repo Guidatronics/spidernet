@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import plataforma
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 CARPETA = Path.home() / ".spidernet"
 CONFIG = CARPETA / "config.json"
 RESPALDOS = CARPETA / "respaldos"
@@ -35,7 +35,17 @@ POR_DEFECTO = {
     "enlace_mesh": {},               # se aprende al conectar: banda y canal del enlace entre nodos AiMesh
     "ignorar": [],                   # MACs que desconectas a propósito (no avisar)
     "avisar_nuevos": False,          # modo universal: avisar cuando se conecte un equipo nunca visto
+    "idioma": "es",                  # es | en (panel, consejos y avisos)
+    "ping_hosts": "",                # pestaña ping múltiple
+    "ping_intervalo": 5,
+    "ping_timeout_ms": 1000,
 }
+IDIOMA = "es"
+
+
+def tr(es, en):
+    """Texto en el idioma elegido en el panel (se actualiza cada vez que se lee la configuración)."""
+    return en if IDIOMA == "en" else es
 
 
 def ahora():
@@ -51,6 +61,8 @@ def cargar():
             pass
     if not cfg["router_ip"]:
         cfg["router_ip"] = plataforma.puerta_de_enlace() or "192.168.50.1"
+    global IDIOMA
+    IDIOMA = "en" if cfg.get("idioma") == "en" else "es"
     return cfg
 
 

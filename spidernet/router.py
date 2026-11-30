@@ -11,6 +11,7 @@ import shlex
 from collections import Counter
 from datetime import datetime
 
+from .datos import tr
 from . import datos, plataforma
 
 MAC_RX = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
@@ -38,14 +39,14 @@ class Router:
                f"{c['ssh_user']}@{c['router_ip']}", comando]
         rc, out, err = plataforma.run(cmd, timeout=timeout)
         if rc in (255, 127):
-            raise ConnectionError(err.strip() or "No se pudo conectar por SSH")
+            raise ConnectionError(err.strip() or tr("No se pudo conectar por SSH", "Couldn't connect over SSH"))
         return out
 
     def nvram(self):
         out = self.run("nvram show 2>/dev/null", timeout=60)
         nv = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
         if not nv:
-            raise ConnectionError("El router respondió pero no entregó su configuración (nvram).")
+            raise ConnectionError(tr("El router respondió pero no entregó su configuración (nvram).", "The router answered but didn't return its settings (nvram)."))
         return nv
 
     def nvram_set(self, cambios: dict):
@@ -287,7 +288,7 @@ def resumen(nv):
             "qos_bajada": int(nv.get("qos_ibw") or 0) / 1000, "qos_subida": int(nv.get("qos_obw") or 0) / 1000,
             "wps": nv.get("wps_enable") == "1", "reinicio_semanal": nv.get("reboot_schedule_enable") == "1",
             "wan_ip": nv.get("wan0_ipaddr", ""),
-            "dns": ("del proveedor (automático) " + nv.get("wan0_dns", "")) if auto
+            "dns": (tr("del proveedor (automático) ", "ISP's (automatic) ") + nv.get("wan0_dns", "")) if auto
             else f"{nv.get(pref + 'dns1_x', '')} {nv.get(pref + 'dns2_x', '')}"}
 
 
@@ -299,7 +300,7 @@ def speedtest_router(router, origen="manual"):
         out = '{"type":"result","download":{"bandwidth":59100000},"upload":{"bandwidth":6050000},"ping":{"latency":3.2,"jitter":0.2},"packetLoss":0,"server":{"name":"Simulado","location":"Ciudad"}}'
     lineas = [l for l in out.splitlines() if '"type":"result"' in l]
     if not lineas:
-        raise RuntimeError("Tu router no tiene speedtest integrado o no respondió.")
+        raise RuntimeError(tr("Tu router no tiene speedtest integrado o no respondió.", "Your router has no built-in speedtest or didn't answer."))
     d = json.loads(lineas[-1])
     mbps = lambda b: round(b * 8 / 1e6, 1)
     r = {"fecha": datetime.now().isoformat(timespec="seconds"), "origen": origen,
@@ -336,10 +337,10 @@ def reiniciar_servicios(router, acciones):
     acciones = set(acciones)
     if "reboot" in acciones:
         router.en_segundo_plano("reboot")
-        return "Reiniciando el router: vuelve en unos 3 minutos."
+        return tr("Reiniciando el router: vuelve en unos 3 minutos.", "Rebooting the router: back in about 3 minutes.")
     cmds = [ACCIONES[a] for a in ORDEN_ACCIONES if a in acciones]
     if cmds:
         router.en_segundo_plano("; ".join(cmds))
     if "wireless" in acciones:
-        return "Reiniciando el WiFi: se corta ≈1 minuto y vuelve solo."
-    return "Cambios activados sin cortar el WiFi."
+        return tr("Reiniciando el WiFi: se corta ≈1 minuto y vuelve solo.", "Restarting Wi-Fi: it drops for ≈1 minute and comes back.")
+    return tr("Cambios activados sin cortar el WiFi.", "Changes activated without dropping Wi-Fi.")

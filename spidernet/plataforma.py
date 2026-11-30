@@ -44,6 +44,12 @@ def powershell(script, timeout=60, env=None):
                 "-Command", script], timeout=timeout, env=env)
 
 
+def _tr(es, en):
+    """Idioma del panel (plataforma no importa datos para evitar un ciclo)."""
+    datos = sys.modules.get(__package__ + ".datos") if __package__ else None
+    return en if datos is not None and getattr(datos, "IDIOMA", "es") == "en" else es
+
+
 def _sin_acentos(s):
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
 
@@ -197,14 +203,15 @@ def escanear_redes():
             _, out, _ = run(["system_profiler", "SPAirPortDataType"], timeout=40)
             pasadas.append(parsear_redes_mac(out))
         redes = unir_escaneos(pasadas)
-        return redes, "" if redes else "macOS no devolvió redes vecinas (¿WiFi apagado?)."
+        return redes, "" if redes else _tr("macOS no devolvió redes vecinas (¿WiFi apagado?).", "macOS returned no neighbour networks (Wi-Fi off?).")
     if ES_WIN:
         _, out, err = run(["netsh", "wlan", "show", "networks", "mode=bssid"], timeout=30)
         redes = parsear_redes_windows(out)
         if not redes and re.search(r"ubicaci|location", _sin_acentos(out + err)):
-            return [], "Windows pide permiso de Ubicación para ver redes WiFi: Configuración → Privacidad → Ubicación → actívala."
-        return redes, "" if redes else "Windows no devolvió redes vecinas (¿WiFi apagado o equipo por cable?)."
-    return [], "El escaneo de redes solo está disponible en macOS y Windows."
+            return [], _tr("Windows pide permiso de Ubicación para ver redes WiFi: Configuración → Privacidad → Ubicación → actívala.",
+                           "Windows needs Location permission to see Wi-Fi networks: Settings → Privacy → Location → turn it on.")
+        return redes, "" if redes else _tr("Windows no devolvió redes vecinas (¿WiFi apagado o equipo por cable?).", "Windows returned no neighbour networks (Wi-Fi off or wired?).")
+    return [], _tr("El escaneo de redes solo está disponible en macOS y Windows.", "Network scanning is only available on macOS and Windows.")
 
 
 def unir_escaneos(pasadas):
@@ -531,7 +538,7 @@ def programar_revision(activar, script, minutos=10):
         run(["launchctl", "bootout", f"gui/{uid}/{ETIQUETA}"])
         if not activar:
             plist.unlink(missing_ok=True)
-            return True, "Revisión automática desactivada."
+            return True, _tr("Revisión automática desactivada.", "Automatic check turned off.")
         plist.parent.mkdir(parents=True, exist_ok=True)
         plist.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -543,16 +550,16 @@ def programar_revision(activar, script, minutos=10):
 </dict></plist>
 """)
         rc, _, err = run(["launchctl", "bootstrap", f"gui/{uid}", str(plist)])
-        return rc == 0, "Revisión automática activada (cada %d min)." % minutos if rc == 0 else err
+        return rc == 0, _tr("Revisión automática activada (cada %d min).", "Automatic check turned on (every %d min).") % minutos if rc == 0 else err
     if ES_WIN:
         if not activar:
             run(["schtasks", "/Delete", "/F", "/TN", TAREA_WIN])
-            return True, "Revisión automática desactivada."
+            return True, _tr("Revisión automática desactivada.", "Automatic check turned off.")
         tr = f'"{_python_sin_ventana()}" "{script}" salud'
         rc, out, err = run(["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", str(minutos),
                             "/TN", TAREA_WIN, "/TR", tr])
-        return rc == 0, "Revisión automática activada (cada %d min)." % minutos if rc == 0 else (err or out)
-    return False, "La revisión automática solo está disponible en macOS y Windows."
+        return rc == 0, _tr("Revisión automática activada (cada %d min).", "Automatic check turned on (every %d min).") % minutos if rc == 0 else (err or out)
+    return False, _tr("La revisión automática solo está disponible en macOS y Windows.", "The automatic check is only available on macOS and Windows.")
 
 
 def revision_programada():

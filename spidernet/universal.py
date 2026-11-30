@@ -19,6 +19,7 @@ import urllib.request
 from datetime import datetime, timedelta
 
 from . import datos, plataforma
+from .datos import tr
 
 EQUIPOS = datos.CARPETA / "equipos.json"
 
@@ -91,11 +92,63 @@ MARCAS = {
 }
 DESCONOCIDA = {"nombre": "desconocida", "tipo": "desconocido", "ajustes": {}}
 
+# Las mismas rutas en inglés (los routers en inglés muestran estos nombres)
+GENERICO_EN = {
+    "wifi": "the WiFi / Wireless / WLAN menu → Advanced (channel and channel width are there)",
+    "qos": "QoS / Bandwidth control / Traffic priority",
+    "dns": "LAN → DHCP Server → primary and secondary DNS",
+    "dmz": "NAT / Port forwarding / Security → DMZ",
+    "upnp": "NAT / Advanced → UPnP",
+    "reinicio": "System / Maintenance → Scheduled reboot",
+    "wps": "WiFi / Wireless → WPS",
+    "firmware": "System / Maintenance → Firmware upgrade",
+}
+AJUSTES_EN = {
+    "asus": {"wifi": "Wireless → General", "qos": "Adaptive QoS (or Bandwidth → QoS)", "dns": "WAN → DNS Setting", "dmz": "WAN → DMZ",
+             "upnp": "WAN → Enable UPnP", "reinicio": "Administration → System → Reboot scheduler", "wps": "Wireless → WPS",
+             "firmware": "Administration → Firmware Upgrade"},
+    "huawei": {"wifi": "WLAN → 2.4G / 5G Basic Network and Advanced Network (channel and width)",
+               "dns": "LAN → LAN Host / DHCP Server Configuration (primary and secondary DNS)",
+               "upnp": "Network Application → UPnP (or Forward Rules)", "firmware": "updated by your provider"},
+    "zte": {"wifi": "Local Network → WLAN → Basic / Advanced", "dns": "Local Network → LAN → DHCP Server", "dmz": "Internet → Security / Port Forwarding → DMZ",
+            "upnp": "Local Network → UPnP", "wps": "Local Network → WLAN → WPS", "firmware": "updated by your provider"},
+    "tplink_deco": {"wifi": "Deco app → More → Wi-Fi (the app picks the channel automatically)", "qos": "Deco app → QoS",
+                    "dns": "Deco app → More → Advanced → IPv4 → DNS", "dmz": "Deco app → More → Advanced → NAT Forwarding",
+                    "upnp": "Deco app → More → Advanced → NAT Forwarding → UPnP", "reinicio": "Deco app → More → Reboot Schedule", "firmware": "Deco app → More → Update Deco"},
+    "tplink": {"wifi": "Advanced → Wireless → Wireless Settings", "qos": "Advanced → QoS", "dns": "Advanced → Network → DHCP Server (or Internet → DNS)",
+               "dmz": "Advanced → NAT Forwarding → DMZ", "upnp": "Advanced → NAT Forwarding → UPnP", "reinicio": "Advanced → System → Reboot Schedule",
+               "wps": "Advanced → Wireless → WPS", "firmware": "Advanced → System → Firmware Update"},
+    "netgear": {"wifi": "Advanced → Setup → Wireless Setup", "qos": "Advanced → Setup → QoS", "dns": "Basic → Internet → Domain Name Server (DNS) Address",
+                "dmz": "Advanced → Setup → WAN Setup → Default DMZ Server"},
+    "mikrotik": {"qos": "Queues → Simple Queues (use fq_codel/cake queue types to cut bufferbloat)"},
+    "openwrt": {"wifi": "Network → Wireless → Edit", "qos": "Network → SQM QoS (package luci-app-sqm)",
+                "dns": "Network → Interfaces → WAN → Advanced → Custom DNS", "reinicio": "System → Scheduled Tasks"},
+    "ubiquiti": {"qos": "Settings → Internet → Smart Queues"},
+    "google": {"wifi": "Google Home app → Wi-Fi → Network settings", "qos": "Google Home app → Wi-Fi → Device priority",
+               "dns": "Google Home app → Wi-Fi → Settings → Advanced networking → DNS"},
+    "eero": {"qos": "eero app → Settings → Optimize for conferencing and gaming", "dns": "eero app → Settings → Network settings → DNS"},
+}
+NOTAS_EN = {
+    "asus": "Your router is ASUS! Switch to the full mode (Settings) so SPIDERNET can optimize it for you.",
+    "tplink_deco": "Deco systems are managed from the Deco phone app.",
+    "openwrt": "OpenWrt: automatic tuning is coming. Meanwhile, install the SQM package to fix bufferbloat.",
+    "google": "Google/Nest WiFi is managed from the Google Home app and picks channels by itself.",
+}
+for _clave, _txt in NOTAS_EN.items():
+    MARCAS[_clave]["nota_en"] = _txt
+
 
 def ajuste(marca, clave):
-    """Dónde está un ajuste en el router de esa marca. None si esa marca no lo tiene."""
+    """Dónde está un ajuste en el router de esa marca (en el idioma del panel). None si esa marca no lo tiene."""
     info = MARCAS.get(marca, DESCONOCIDA)
     a = info.get("ajustes", {})
+    if datos.IDIOMA == "en":
+        en = AJUSTES_EN.get(marca, {})
+        if clave in en:
+            return en[clave]
+        if clave in a:
+            return None if a[clave] is None else a[clave]      # rutas que ya están en inglés (Huawei)
+        return GENERICO_EN.get(clave)
     if clave in a:
         return a[clave]
     return GENERICO.get(clave)
@@ -279,23 +332,26 @@ def vigilados():
 
 # ───────────────────────── consejos ─────────────────────────
 def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
-    """Lista de consejos priorizados (no se aplica nada: son pasos para que tú los hagas)."""
+    """Lista de consejos priorizados (no se aplica nada: son pasos para que tú los hagas). En el idioma del panel."""
     out, notas = [], []
     info = MARCAS.get(marca, DESCONOCIDA)
-    nombre_marca = info["nombre"] if marca else "tu router"
-    entra = f"Entra a tu router ({'http://' + cfg.get('router_ip', '')}) con el usuario y contraseña de la etiqueta del equipo (o los que tú pusiste)."
+    nombre_marca = info["nombre"] if marca else tr("tu router", "your router")
+    url = "http://" + cfg.get("router_ip", "")
+    entra = tr(f"Entra a tu router ({url}) con el usuario y contraseña de la etiqueta del equipo (o los que tú pusiste).",
+               f"Log into your router ({url}) with the username and password on the device's label (or the ones you set).")
 
     def c(prioridad, titulo, porque, pasos, cat):
         out.append({"prioridad": prioridad, "titulo": titulo, "porque": porque, "pasos": [p for p in pasos if p], "cat": cat})
 
     def donde(clave):
         a = ajuste(marca, clave)
-        return f"En {nombre_marca}: {a}." if a else None
+        return tr(f"En {nombre_marca}: {a}.", f"On {nombre_marca}: {a}.") if a else None
 
     if info.get("nota"):
-        notas.append(info["nota"])
+        notas.append(tr(info["nota"], info.get("nota_en", info["nota"])))
     if not diag:
-        notas.append("Ejecuta un diagnóstico (inicio) para recibir consejos sobre velocidad, latencia, WiFi y DNS.")
+        notas.append(tr("Ejecuta un diagnóstico (inicio) para recibir consejos sobre velocidad, latencia, WiFi y DNS.",
+                        "Run a diagnosis (home) to get advice on speed, latency, Wi-Fi and DNS."))
     d = diag or {}
     w, q = d.get("wifi") or {}, d.get("calidad") or {}
     pr, pi = d.get("ping_router") or {}, d.get("ping_internet") or {}
@@ -306,90 +362,109 @@ def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
 
     # 1) pérdida y estabilidad
     if pr.get("perdida", 0) >= 3:
-        c("alta", "Se pierden paquetes entre esta computadora y el router",
-          f"{pr['perdida']}% de pérdida hacia el router: el problema está en tu WiFi (o el cable), no en el proveedor.",
-          ["Acércate al router o conecta esta computadora por cable para confirmar.",
-           "Reinicia el router desenchufándolo 30 segundos.",
-           "Aleja el router de microondas, teléfonos inalámbricos, espejos y metal."], "wifi")
+        c("alta", tr("Se pierden paquetes entre esta computadora y el router", "Packets are lost between this computer and the router"),
+          tr(f"{pr['perdida']}% de pérdida hacia el router: el problema está en tu WiFi (o el cable), no en el proveedor.",
+             f"{pr['perdida']}% loss to the router: the problem is your Wi-Fi (or the cable), not your provider."),
+          [tr("Acércate al router o conecta esta computadora por cable para confirmar.", "Move closer to the router or plug this computer in by cable to confirm."),
+           tr("Reinicia el router desenchufándolo 30 segundos.", "Restart the router by unplugging it for 30 seconds."),
+           tr("Aleja el router de microondas, teléfonos inalámbricos, espejos y metal.", "Keep the router away from microwaves, cordless phones, mirrors and metal.")], "wifi")
     elif pi.get("perdida", 0) >= 3:
-        c("alta", "Se pierden paquetes hacia internet",
-          f"{pi['perdida']}% de pérdida hacia internet pero el router responde bien: suele ser la línea del proveedor.",
-          ["Reinicia el módem del proveedor (desenchufa 30 s).",
-           "Si es fibra: revisa que el cable de fibra no esté doblado ni pisado.",
-           "Si se repite, repórtalo a tu proveedor con el reporte semanal de SPIDERNET como evidencia."], "proveedor")
+        c("alta", tr("Se pierden paquetes hacia internet", "Packets are lost on the way to the internet"),
+          tr(f"{pi['perdida']}% de pérdida hacia internet pero el router responde bien: suele ser la línea del proveedor.",
+             f"{pi['perdida']}% loss to the internet while the router answers fine: usually your provider's line."),
+          [tr("Reinicia el módem del proveedor (desenchufa 30 s).", "Restart your provider's modem (unplug it for 30 s)."),
+           tr("Si es fibra: revisa que el cable de fibra no esté doblado ni pisado.", "If it's fiber: check the fiber cable isn't bent or crushed."),
+           tr("Si se repite, repórtalo a tu proveedor con el reporte semanal de SPIDERNET como evidencia.",
+              "If it keeps happening, report it to your provider using SPIDERNET's weekly report as evidence.")], "proveedor")
     if pr.get("jitter") is not None and pr["jitter"] > 30 and pr.get("max", 0) > 100:
-        c("media", "Picos de latencia en tu WiFi",
-          f"El ping a tu propio router llega hasta {pr['max']:.0f} ms (varía ±{pr['jitter']} ms); por WiFi sano debería quedarse bajo 10 ms. "
-          "En juegos y llamadas se siente como tirones.",
-          ["En Mac, la causa más común es AirDrop/Handoff (AWDL): Ajustes → General → AirDrop y Handoff → 'Solo contactos' y Handoff apagado." if plataforma.ES_MAC else
-           "Actualiza el controlador WiFi de esta computadora y desactiva el ahorro de energía del adaptador (Administrador de dispositivos → adaptador WiFi → Administración de energía).",
-           "Acércate al router o usa la banda de 5 GHz.",
-           "Repite el diagnóstico para confirmar."], "latencia")
+        c("media", tr("Picos de latencia en tu WiFi", "Latency spikes on your Wi-Fi"),
+          tr(f"El ping a tu propio router llega hasta {pr['max']:.0f} ms (varía ±{pr['jitter']} ms); por WiFi sano debería quedarse bajo 10 ms. "
+             "En juegos y llamadas se siente como tirones.",
+             f"Ping to your own router reaches {pr['max']:.0f} ms (varies ±{pr['jitter']} ms); on healthy Wi-Fi it should stay under 10 ms. "
+             "In games and calls it feels like stutters."),
+          [tr("En Mac, la causa más común es AirDrop/Handoff (AWDL): Ajustes → General → AirDrop y Handoff → 'Solo contactos' y Handoff apagado.",
+              "On a Mac the usual cause is AirDrop/Handoff (AWDL): Settings → General → AirDrop & Handoff → 'Contacts Only' and Handoff off.") if plataforma.ES_MAC else
+           tr("Actualiza el controlador WiFi de esta computadora y desactiva el ahorro de energía del adaptador (Administrador de dispositivos → adaptador WiFi → Administración de energía).",
+              "Update this computer's Wi-Fi driver and turn off the adapter's power saving (Device Manager → Wi-Fi adapter → Power Management)."),
+           tr("Acércate al router o usa la banda de 5 GHz.", "Move closer to the router or use the 5 GHz band."),
+           tr("Repite el diagnóstico para confirmar.", "Run the diagnosis again to confirm.")], "latencia")
     if pi.get("jitter") is not None and pi["jitter"] > 25:
-        c("media", "Latencia inestable (jitter alto)",
-          f"La latencia varía ±{pi['jitter']} ms: en juegos y videollamadas se nota como saltos.",
-          ["Usa cable en la consola o la computadora de juego.",
-           "Revisa que nadie esté descargando o subiendo archivos grandes (nube, actualizaciones).",
-           "Activa QoS si tu router lo tiene (siguiente consejo)."], "latencia")
+        c("media", tr("Latencia inestable (jitter alto)", "Unstable latency (high jitter)"),
+          tr(f"La latencia varía ±{pi['jitter']} ms: en juegos y videollamadas se nota como saltos.",
+             f"Latency varies ±{pi['jitter']} ms: in games and video calls it shows as jumps."),
+          [tr("Usa cable en la consola o la computadora de juego.", "Use a cable for the console or gaming computer."),
+           tr("Revisa que nadie esté descargando o subiendo archivos grandes (nube, actualizaciones).", "Check nobody is downloading or uploading big files (cloud, updates)."),
+           tr("Activa QoS si tu router lo tiene (siguiente consejo).", "Turn on QoS if your router has it (next tip).")], "latencia")
 
     # 2) velocidad vs plan
     por_wifi = bool(banda)
     if plan_b and bajada is not None and bajada < plan_b * 0.6:
         wifi_limita = por_wifi and ((senal is not None and senal < -67) or banda == "2.4 GHz" or (tasa and tasa < plan_b * 1.3))
         if wifi_limita:
-            c("alta", "Tu WiFi limita la velocidad de esta computadora",
-              f"Mediste {bajada:.0f} Mbps de {plan_b:.0f} contratados, conectado por WiFi {banda} a {senal} dBm"
-              f"{f' con enlace de {tasa} Mbps' if tasa else ''}. Por cable o más cerca del router deberías ver más.",
-              ["Conéctate a la red de 5 GHz (o 6 GHz) en vez de la de 2.4 GHz." if banda == "2.4 GHz" else "",
-               "Acércate al router y repite el diagnóstico: si sube mucho, el problema es la cobertura.",
-               "Para cubrir toda la casa: sistema mesh o un repetidor a medio camino (no junto al equipo lejano).",
-               "Prueba por cable: si por cable llega al plan, tu internet está bien y solo hay que mejorar el WiFi."], "wifi")
+            c("alta", tr("Tu WiFi limita la velocidad de esta computadora", "Your Wi-Fi limits this computer's speed"),
+              tr(f"Mediste {bajada:.0f} Mbps de {plan_b:.0f} contratados, conectado por WiFi {banda} a {senal} dBm"
+                 f"{f' con enlace de {tasa} Mbps' if tasa else ''}. Por cable o más cerca del router deberías ver más.",
+                 f"You measured {bajada:.0f} Mbps of the {plan_b:.0f} you pay for, on {banda} Wi-Fi at {senal} dBm"
+                 f"{f' with a {tasa} Mbps link' if tasa else ''}. By cable or closer to the router you should see more."),
+              [tr("Conéctate a la red de 5 GHz (o 6 GHz) en vez de la de 2.4 GHz.", "Join the 5 GHz (or 6 GHz) network instead of 2.4 GHz.") if banda == "2.4 GHz" else "",
+               tr("Acércate al router y repite el diagnóstico: si sube mucho, el problema es la cobertura.", "Move closer to the router and run the diagnosis again: if it jumps a lot, coverage is the problem."),
+               tr("Para cubrir toda la casa: sistema mesh o un repetidor a medio camino (no junto al equipo lejano).", "To cover the whole home: a mesh system or an extender halfway (not next to the far device)."),
+               tr("Prueba por cable: si por cable llega al plan, tu internet está bien y solo hay que mejorar el WiFi.", "Test by cable: if the cable reaches your plan, your internet is fine and only the Wi-Fi needs work.")], "wifi")
         else:
-            c("alta", "Tu internet llega por debajo de lo contratado",
-              f"Mediste {bajada:.0f} Mbps de {plan_b:.0f} contratados{' por cable' if not por_wifi else ' con buena señal WiFi'}.",
-              ["Repite la prueba a otra hora (de noche hay menos saturación).",
-               "Reinicia el módem/router desenchufándolo 30 segundos.",
-               "Si sigue bajo, llama a tu proveedor: SPIDERNET guarda las mediciones nocturnas como evidencia."], "proveedor")
+            c("alta", tr("Tu internet llega por debajo de lo contratado", "Your internet is below what you pay for"),
+              tr(f"Mediste {bajada:.0f} Mbps de {plan_b:.0f} contratados{' por cable' if not por_wifi else ' con buena señal WiFi'}.",
+                 f"You measured {bajada:.0f} Mbps of the {plan_b:.0f} you pay for{' over cable' if not por_wifi else ' with good Wi-Fi signal'}."),
+              [tr("Repite la prueba a otra hora (de noche hay menos saturación).", "Repeat the test at another time (there's less congestion at night)."),
+               tr("Reinicia el módem/router desenchufándolo 30 segundos.", "Restart the modem/router by unplugging it for 30 seconds."),
+               tr("Si sigue bajo, llama a tu proveedor: SPIDERNET guarda las mediciones nocturnas como evidencia.", "If it stays low, call your provider: SPIDERNET keeps the nightly measurements as evidence.")], "proveedor")
     elif plan_s and subida is not None and subida < plan_s * 0.5:
-        c("media", "La subida está muy por debajo de tu plan",
-          f"Mediste {subida:.0f} Mbps de subida de {plan_s:.0f} contratados: afecta videollamadas, streaming y la nube.",
-          ["Repite la prueba por cable.", "Si por cable sigue baja, repórtalo a tu proveedor."], "proveedor")
+        c("media", tr("La subida está muy por debajo de tu plan", "Upload is far below your plan"),
+          tr(f"Mediste {subida:.0f} Mbps de subida de {plan_s:.0f} contratados: afecta videollamadas, streaming y la nube.",
+             f"You measured {subida:.0f} Mbps upload of the {plan_s:.0f} you pay for: it hurts video calls, streaming and cloud backups."),
+          [tr("Repite la prueba por cable.", "Repeat the test over cable."), tr("Si por cable sigue baja, repórtalo a tu proveedor.", "If it's still low over cable, report it to your provider.")], "proveedor")
 
     # 3) bufferbloat
     if bloat is not None and bloat >= 60:
         qos = ajuste(marca, "qos")
         pasos = [entra]
         if qos:
-            pasos.append(f"Busca {qos}.")
+            pasos.append(tr(f"Busca {qos}.", f"Find {qos}."))
             if plan_b and plan_s:
-                pasos.append(f"Pon como límite el 90% de tu plan: bajada {plan_b * 0.9:.0f} Mbps y subida {plan_s * 0.9:.0f} Mbps.")
-            pasos.append("Si tiene opción de prioridad, pon juegos y videollamadas arriba.")
+                pasos.append(tr(f"Pon como límite el 90% de tu plan: bajada {plan_b * 0.9:.0f} Mbps y subida {plan_s * 0.9:.0f} Mbps.",
+                                f"Set the limit to 90% of your plan: download {plan_b * 0.9:.0f} Mbps and upload {plan_s * 0.9:.0f} Mbps."))
+            pasos.append(tr("Si tiene opción de prioridad, pon juegos y videollamadas arriba.", "If it has a priority option, put gaming and video calls on top."))
         else:
-            pasos.append(f"Los módems de proveedor ({nombre_marca}) normalmente no traen QoS. La solución es un router propio "
-                         "con QoS adaptativo o SQM (por ejemplo ASUS u OpenWrt) conectado al módem.")
-        pasos.append("Vuelve a correr el diagnóstico: la nota de LATENCIA_CARGA debería subir a A o B.")
-        c("alta" if bloat >= 150 else "media", f"Bufferbloat: la latencia sube +{bloat} ms cuando la línea está ocupada",
-          "Cuando alguien descarga o sube algo, se forma una fila en el módem y todo lo demás espera: lag en juegos, "
-          "videollamadas que se congelan. Se arregla limitando un poco la velocidad para que la fila nunca se forme (QoS).", pasos, "latencia")
+            pasos.append(tr(f"Los módems de proveedor ({nombre_marca}) normalmente no traen QoS. La solución es un router propio "
+                            "con QoS adaptativo o SQM (por ejemplo ASUS u OpenWrt) conectado al módem.",
+                            f"ISP modems ({nombre_marca}) usually have no QoS. The fix is your own router "
+                            "with adaptive QoS or SQM (for example ASUS or OpenWrt) connected to the modem."))
+        pasos.append(tr("Vuelve a correr el diagnóstico: la nota de LATENCIA_CARGA debería subir a A o B.", "Run the diagnosis again: the LOADED_LATENCY grade should go up to A or B."))
+        c("alta" if bloat >= 150 else "media", tr(f"Bufferbloat: la latencia sube +{bloat} ms cuando la línea está ocupada", f"Bufferbloat: latency rises +{bloat} ms when the line is busy"),
+          tr("Cuando alguien descarga o sube algo, se forma una fila en el módem y todo lo demás espera: lag en juegos, "
+             "videollamadas que se congelan. Se arregla limitando un poco la velocidad para que la fila nunca se forme (QoS).",
+             "When someone downloads or uploads, a queue builds up in the modem and everything else waits: lag in games, "
+             "frozen video calls. It's fixed by capping the speed slightly so the queue never forms (QoS)."), pasos, "latencia")
 
     # 4) WiFi de este equipo
     if banda == "2.4 GHz" and senal is not None and senal > -67:
-        c("media", "Esta computadora está en 2.4 GHz teniendo buena señal",
-          "La banda de 2.4 GHz es más lenta y saturada. Con buena señal, la de 5 GHz da varias veces más velocidad.",
-          ["Conéctate a la red que termina en 5G / 5GHz.",
-           f"Si tu router usa un solo nombre para ambas bandas y te deja en 2.4, puedes separarlas en {ajuste(marca, 'wifi')}."], "wifi")
+        c("media", tr("Esta computadora está en 2.4 GHz teniendo buena señal", "This computer is on 2.4 GHz despite good signal"),
+          tr("La banda de 2.4 GHz es más lenta y saturada. Con buena señal, la de 5 GHz da varias veces más velocidad.",
+             "The 2.4 GHz band is slower and crowded. With good signal, 5 GHz gives several times the speed."),
+          [tr("Conéctate a la red que termina en 5G / 5GHz.", "Join the network ending in 5G / 5GHz."),
+           tr(f"Si tu router usa un solo nombre para ambas bandas y te deja en 2.4, puedes separarlas en {ajuste(marca, 'wifi')}.",
+              f"If your router uses one name for both bands and keeps you on 2.4, you can split them in {ajuste(marca, 'wifi')}.")], "wifi")
     if senal is not None and senal < -72:
-        c("alta" if senal < -78 else "media", f"Señal WiFi débil aquí ({senal} dBm)",
-          "Con menos de -70 dBm la velocidad cae mucho y aparecen microcortes.",
-          ["Coloca el router en un lugar central y alto, fuera de muebles y lejos de metal o espejos.",
-           "Si la casa es grande o de varios pisos, un sistema mesh o un repetidor bien ubicado resuelve las zonas muertas.",
-           "Los equipos fijos (TV, consola, computadora de escritorio) van mejor por cable."], "wifi")
+        c("alta" if senal < -78 else "media", tr(f"Señal WiFi débil aquí ({senal} dBm)", f"Weak Wi-Fi signal here ({senal} dBm)"),
+          tr("Con menos de -70 dBm la velocidad cae mucho y aparecen microcortes.", "Below -70 dBm speed drops a lot and micro-dropouts appear."),
+          [tr("Coloca el router en un lugar central y alto, fuera de muebles y lejos de metal o espejos.", "Put the router in a central, high spot, out of cabinets and away from metal or mirrors."),
+           tr("Si la casa es grande o de varios pisos, un sistema mesh o un repetidor bien ubicado resuelve las zonas muertas.", "If the home is big or has several floors, a mesh system or a well-placed extender fixes dead zones."),
+           tr("Los equipos fijos (TV, consola, computadora de escritorio) van mejor por cable.", "Fixed devices (TV, console, desktop) work better over cable.")], "wifi")
     seg = (w.get("seguridad") or "").lower()
     if seg and (re.search(r"\bwep\b|none|open|abierta|ninguna", seg) or ("wpa" in seg and "wpa2" not in seg and "wpa3" not in seg)):
-        c("alta", "Tu WiFi tiene seguridad débil",
-          f"Tu red usa “{w.get('seguridad')}”: cualquiera cerca podría entrar o ver tu tráfico.",
-          [entra, f"Busca la seguridad en {ajuste(marca, 'wifi')} y elige WPA2-PSK (AES) o WPA2/WPA3.",
-           "Pon una contraseña larga (12+ caracteres). Tus equipos tendrán que volver a conectarse."], "seguridad")
+        c("alta", tr("Tu WiFi tiene seguridad débil", "Your Wi-Fi has weak security"),
+          tr(f"Tu red usa “{w.get('seguridad')}”: cualquiera cerca podría entrar o ver tu tráfico.", f"Your network uses “{w.get('seguridad')}”: anyone nearby could join or see your traffic."),
+          [entra, tr(f"Busca la seguridad en {ajuste(marca, 'wifi')} y elige WPA2-PSK (AES) o WPA2/WPA3.", f"Find security in {ajuste(marca, 'wifi')} and choose WPA2-PSK (AES) or WPA2/WPA3."),
+           tr("Pon una contraseña larga (12+ caracteres). Tus equipos tendrán que volver a conectarse.", "Use a long password (12+ characters). Your devices will need to reconnect.")], "seguridad")
 
     # 5) canales
     a = redes_analisis or {}
@@ -397,19 +472,21 @@ def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
         p24, mejor24 = a["puntaje_24"], a["mejor_24"]
         otros = sorted(p24.values())
         if otros[-1] > 0 and p24[mejor24] < otros[-1] * 0.6:
-            c("media", f"Canal menos saturado en 2.4 GHz: {mejor24}",
-              f"Hay {a['en_24']} redes vecinas en 2.4 GHz. Interferencia por canal (menos es mejor) → "
-              + " · ".join(f"{k}: {v}" for k, v in p24.items()) + ". Cámaras, enchufes y focos inteligentes usan esta banda.",
-              [entra, f"Ve a {ajuste(marca, 'wifi')} de la red 2.4 GHz.",
-               f"Cambia el canal de «Automático» a {mejor24} y el ancho de canal a 20 MHz.",
-               "Usa solo 1, 6 u 11: son los únicos que no se enciman entre sí."], "wifi")
+            puntajes = " · ".join(f"{k}: {v}" for k, v in p24.items())
+            c("media", tr(f"Canal menos saturado en 2.4 GHz: {mejor24}", f"Least crowded 2.4 GHz channel: {mejor24}"),
+              tr(f"Hay {a['en_24']} redes vecinas en 2.4 GHz. Interferencia por canal (menos es mejor) → {puntajes}. Cámaras, enchufes y focos inteligentes usan esta banda.",
+                 f"There are {a['en_24']} neighbour networks on 2.4 GHz. Interference per channel (lower is better) → {puntajes}. Cameras, smart plugs and bulbs use this band."),
+              [entra, tr(f"Ve a {ajuste(marca, 'wifi')} de la red 2.4 GHz.", f"Go to {ajuste(marca, 'wifi')} for the 2.4 GHz network."),
+               tr(f"Cambia el canal de «Automático» a {mejor24} y el ancho de canal a 20 MHz.", f"Change the channel from “Auto” to {mejor24} and the channel width to 20 MHz."),
+               tr("Usa solo 1, 6 u 11: son los únicos que no se enciman entre sí.", "Use only 1, 6 or 11: they're the only ones that don't overlap.")], "wifi")
         if banda == "5 GHz" and a.get("mismo_canal_fuertes", 0) >= 2 and a.get("grupo_actual") != a.get("mejor_5"):
-            c("baja", f"Tu canal de 5 GHz se comparte con {a['mismo_canal_fuertes']} redes fuertes",
-              f"Estás en el canal {w.get('canal')}. El grupo de canales {a['mejor_5']} tiene menos vecinos.",
-              [entra, f"En {ajuste(marca, 'wifi')} (red 5 GHz) elige un canal del grupo {a['mejor_5']}.",
-               "Si tienes mesh o repetidores, ojo: algunas de esas redes fuertes pueden ser tus propios nodos."], "wifi")
+            c("baja", tr(f"Tu canal de 5 GHz se comparte con {a['mismo_canal_fuertes']} redes fuertes", f"Your 5 GHz channel is shared with {a['mismo_canal_fuertes']} strong networks"),
+              tr(f"Estás en el canal {w.get('canal')}. El grupo de canales {a['mejor_5']} tiene menos vecinos.", f"You're on channel {w.get('canal')}. Channel group {a['mejor_5']} has fewer neighbours."),
+              [entra, tr(f"En {ajuste(marca, 'wifi')} (red 5 GHz) elige un canal del grupo {a['mejor_5']}.", f"In {ajuste(marca, 'wifi')} (5 GHz network) pick a channel in group {a['mejor_5']}."),
+               tr("Si tienes mesh o repetidores, ojo: algunas de esas redes fuertes pueden ser tus propios nodos.", "If you have mesh or extenders, careful: some of those strong networks may be your own nodes.")], "wifi")
         if a.get("nombres_ocultos"):
-            notas.append("macOS oculta los nombres de las redes vecinas, así que el conteo puede incluir tus propias redes (otra banda, invitados o nodos).")
+            notas.append(tr("macOS oculta los nombres de las redes vecinas, así que el conteo puede incluir tus propias redes (otra banda, invitados o nodos).",
+                            "macOS hides neighbour network names, so the count may include your own networks (other band, guest or nodes)."))
 
     # 6) DNS
     dns = d.get("dns") or {}
@@ -420,34 +497,42 @@ def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
         if mejor != "Proveedor" and validos[mejor]["mediana_ms"] + 8 < isp["mediana_ms"]:
             ips = validos[mejor]["ips"]
             dnsr = ajuste(marca, "dns")
-            c("baja", f"DNS más rápido: {mejor} ({validos[mejor]['mediana_ms']:.0f} ms vs {isp['mediana_ms']:.0f} ms)",
-              "El DNS traduce los nombres de las páginas. Uno más rápido hace que todo empiece a cargar antes.",
-              [f"Para toda la casa: {dnsr} → pon {ips[0]} y {ips[1]}." if dnsr else "",
-               "Si tu módem no te deja cambiarlo, cámbialo en cada equipo:",
-               f"   macOS: Ajustes del Sistema → Red → WiFi → Detalles → DNS → + {ips[0]} y {ips[1]}.",
-               f"   Windows: Configuración → Red e Internet → WiFi → Propiedades del hardware → Asignación de servidor DNS → Editar → {ips[0]} / {ips[1]}.",
-               "   Consolas: Ajustes de red → configuración manual / avanzada → DNS."], "dns")
+            ms_m, ms_i = f"{validos[mejor]['mediana_ms']:.0f}", f"{isp['mediana_ms']:.0f}"
+            c("baja", tr(f"DNS más rápido: {mejor} ({ms_m} ms vs {ms_i} ms)", f"Faster DNS: {mejor} ({ms_m} ms vs {ms_i} ms)"),
+              tr("El DNS traduce los nombres de las páginas. Uno más rápido hace que todo empiece a cargar antes.",
+                 "DNS turns site names into addresses. A faster one makes everything start loading sooner."),
+              [tr(f"Para toda la casa: {dnsr} → pon {ips[0]} y {ips[1]}.", f"For the whole home: {dnsr} → set {ips[0]} and {ips[1]}.") if dnsr else "",
+               tr("Si tu módem no te deja cambiarlo, cámbialo en cada equipo:", "If your modem won't let you change it, change it on each device:"),
+               tr(f"   macOS: Ajustes del Sistema → Red → WiFi → Detalles → DNS → + {ips[0]} y {ips[1]}.", f"   macOS: System Settings → Network → Wi-Fi → Details → DNS → + {ips[0]} and {ips[1]}."),
+               tr(f"   Windows: Configuración → Red e Internet → WiFi → Propiedades del hardware → Asignación de servidor DNS → Editar → {ips[0]} / {ips[1]}.",
+                  f"   Windows: Settings → Network & internet → Wi-Fi → Hardware properties → DNS server assignment → Edit → {ips[0]} / {ips[1]}."),
+               tr("   Consolas: Ajustes de red → configuración manual / avanzada → DNS.", "   Consoles: Network settings → manual / advanced setup → DNS.")], "dns")
 
     # 7) equipos
     eq = [e for e in (equipos or []) if not e.get("ausente")]
     if len(eq) >= 30 and info["tipo"] == "proveedor":
-        c("media", f"{len(eq)} equipos para un módem de proveedor",
-          "Los módems que da el proveedor tienen WiFi básico; con tantos equipos se saturan.",
-          ["Considera un router propio o sistema mesh conectado al módem.",
-           f"Después activa en el módem el DMZ (o modo puente) hacia tu router: {ajuste(marca, 'dmz')}. Así evitas el doble NAT."], "equipos")
+        c("media", tr(f"{len(eq)} equipos para un módem de proveedor", f"{len(eq)} devices on an ISP modem"),
+          tr("Los módems que da el proveedor tienen WiFi básico; con tantos equipos se saturan.", "ISP-supplied modems have basic Wi-Fi; with that many devices they get overloaded."),
+          [tr("Considera un router propio o sistema mesh conectado al módem.", "Consider your own router or mesh system connected to the modem."),
+           tr(f"Después activa en el módem el DMZ (o modo puente) hacia tu router: {ajuste(marca, 'dmz')}. Así evitas el doble NAT.",
+              f"Then enable DMZ (or bridge mode) on the modem towards your router: {ajuste(marca, 'dmz')}. That avoids double NAT.")], "equipos")
     sin_vigilar = [e for e in eq if not e.get("vigilar") and not e.get("es_router") and not e.get("privada")]
     if eq and not any(e.get("vigilar") for e in (equipos or [])) and sin_vigilar:
-        notas.append("Marca con 👁 en «Red y equipos» tus cámaras, enchufes o la consola: la vigilancia 24/7 te avisará si se desconectan.")
+        notas.append(tr("Marca con 👁 en «Red y equipos» tus cámaras, enchufes o la consola: la vigilancia 24/7 te avisará si se desconectan.",
+                        "Mark your cameras, plugs or console with 👁 in “Network and devices”: the 24/7 watchdog will alert you if they disconnect."))
 
     # 8) buenas prácticas (siempre)
     if plataforma.ES_MAC and pi.get("jitter", 0) > 15 and not (pr.get("jitter", 0) > 30 and pr.get("max", 0) > 100):
-        notas.append("En Mac, AirDrop/Handoff (AWDL) causan picos de latencia: Ajustes → General → AirDrop y Handoff → 'Solo contactos' y Handoff apagado.")
-    practicas = [("Cambia la contraseña de administrador del router", "Si sigue siendo la de la etiqueta, cualquiera en tu WiFi podría entrar a cambiar cosas.", "seguridad"),
-                 ("Desactiva WPS", f"Es un agujero de seguridad conocido. {donde('wps') or ''}".strip(), "seguridad"),
-                 ("Red de invitados para visitas y aparatos inteligentes", "Separa cámaras, focos y visitas de tus computadoras y celulares.", "seguridad"),
-                 ("Mantén el firmware al día", donde("firmware") or "Busca «Actualizar firmware» en el router.", "seguridad")]
+        notas.append(tr("En Mac, AirDrop/Handoff (AWDL) causan picos de latencia: Ajustes → General → AirDrop y Handoff → 'Solo contactos' y Handoff apagado.",
+                        "On a Mac, AirDrop/Handoff (AWDL) cause latency spikes: Settings → General → AirDrop & Handoff → 'Contacts Only' and Handoff off."))
+    practicas = [(tr("Cambia la contraseña de administrador del router", "Change the router's admin password"),
+                  tr("Si sigue siendo la de la etiqueta, cualquiera en tu WiFi podría entrar a cambiar cosas.", "If it's still the one on the label, anyone on your Wi-Fi could log in and change things."), "seguridad"),
+                 (tr("Desactiva WPS", "Turn off WPS"), (tr("Es un agujero de seguridad conocido.", "It's a well-known security hole.") + " " + (donde("wps") or "")).strip(), "seguridad"),
+                 (tr("Red de invitados para visitas y aparatos inteligentes", "Guest network for visitors and smart gadgets"),
+                  tr("Separa cámaras, focos y visitas de tus computadoras y celulares.", "Keeps cameras, bulbs and visitors apart from your computers and phones."), "seguridad"),
+                 (tr("Mantén el firmware al día", "Keep the firmware up to date"), donde("firmware") or tr("Busca «Actualizar firmware» en el router.", "Look for “Firmware update” on the router."), "seguridad")]
     if ajuste(marca, "reinicio"):
-        practicas.append(("Reinicio semanal programado", f"Mantiene estable el router (de madrugada). {donde('reinicio')}", "estabilidad"))
+        practicas.append((tr("Reinicio semanal programado", "Scheduled weekly reboot"), tr("Mantiene estable el router (de madrugada).", "Keeps the router stable (in the early morning).") + " " + donde("reinicio"), "estabilidad"))
     for t, p, cat in practicas:
         c("baja", t, p, [], cat)
     orden = {"alta": 0, "media": 1, "baja": 2}

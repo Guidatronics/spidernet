@@ -15,7 +15,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import datos, plataforma, reglas, router as rt, salud, universal
+from . import datos, multiping, plataforma, reglas, router as rt, salud, universal
 
 PUERTO = int(os.environ.get("SPIDERNET_PUERTO", "8877"))
 HTML = Path(__file__).resolve().parent / "web" / "panel.html"
@@ -33,6 +33,17 @@ class Estado:
     muestras: list = []
     analisis_wifi = None
     equipos: list = []
+    pings = multiping.Sesion()
+    pings_cargado = False
+
+
+def sesion_ping(cfg):
+    """La lista de hosts se guarda en la configuración; la primera vez trae unos ejemplos útiles."""
+    if not Estado.pings_cargado:
+        Estado.pings_cargado = True
+        texto = cfg.get("ping_hosts") or f"Router = {cfg['router_ip']}\nCloudflare = 1.1.1.1\nGoogle DNS = 8.8.8.8\ngoogle.com"
+        Estado.pings.configurar(texto, cfg.get("ping_intervalo") or 5, cfg.get("ping_timeout_ms") or 1000)
+    return Estado.pings
 
 
 def modo_actual(cfg):
@@ -50,9 +61,10 @@ def router():
             Estado.sim = rt.RouterSimulado(cfg)
         return Estado.sim
     if modo_actual(cfg) == "universal":
-        raise ConnectionError("Estás en modo universal: esta función es solo para routers ASUS (cámbialo en Configuración).")
+        raise ConnectionError(datos.tr("Estás en modo universal: esta función es solo para routers ASUS (cámbialo en Configuración).",
+                                       "You're in universal mode: this feature is only for ASUS routers (change it in Settings)."))
     if not datos.configurado(cfg):
-        raise ConnectionError("Primero conecta tu router en la pestaña Configuración.")
+        raise ConnectionError(datos.tr("Primero conecta tu router en la pestaña Configuración.", "Connect your router first in the Settings tab."))
     return rt.Router(cfg)
 
 
@@ -86,7 +98,7 @@ def api(ruta, d):
         marca = universal.MARCAS.get(cfg.get("marca") or "", universal.DESCONOCIDA)
         return {"version": datos.VERSION, "simulado": Estado.simulado, "sistema": "Windows" if plataforma.ES_WIN else "macOS" if plataforma.ES_MAC else "otro",
                 "modo": modo_actual(cfg), "marca": cfg.get("marca", ""), "marca_nombre": marca["nombre"] if cfg.get("marca") else "",
-                "avisar_nuevos": cfg.get("avisar_nuevos", False), "vigilados": len(universal.vigilados()),
+                "avisar_nuevos": cfg.get("avisar_nuevos", False), "idioma": datos.IDIOMA, "vigilados": len(universal.vigilados()),
                 "configurado": listo(cfg),
                 "router_ip": cfg["router_ip"], "ssh_user": cfg["ssh_user"], "ssh_port": cfg["ssh_port"],
                 "plan_bajada_mbps": cfg["plan_bajada_mbps"], "plan_subida_mbps": cfg["plan_subida_mbps"],
@@ -116,6 +128,10 @@ def api(ruta, d):
             cfg["avisos_escritorio"] = bool(d["avisos_escritorio"])
         if "avisar_nuevos" in d:
             cfg["avisar_nuevos"] = bool(d["avisar_nuevos"])
+        if d.get("idioma") in ("es", "en"):
+            cfg["idioma"] = d["idioma"]
+            datos.guardar(cfg)
+            return {"ok": True, "idioma": cfg["idioma"]}
         if modo_actual(cfg) == "universal" or d.get("sin_llave"):
             datos.guardar(cfg)
             return {"ok": True, "llave_publica": ""}
@@ -124,8 +140,9 @@ def api(ruta, d):
             llave.parent.mkdir(parents=True, exist_ok=True)
             rc, _, err = plataforma.run(["ssh-keygen", "-t", "ed25519", "-f", str(llave), "-N", "", "-C", "spidernet"])
             if rc != 0:
-                raise RuntimeError("No pude crear la llave SSH: " + err.strip()
-                                   + (" · En Windows instala 'Cliente OpenSSH' (Configuración → Aplicaciones → Características opcionales)." if plataforma.ES_WIN else ""))
+                raise RuntimeError(datos.tr("No pude crear la llave SSH: ", "Couldn't create the SSH key: ") + err.strip()
+                                   + (datos.tr(" · En Windows instala 'Cliente OpenSSH' (Configuración → Aplicaciones → Características opcionales).",
+                                               " · On Windows install 'OpenSSH Client' (Settings → Apps → Optional features).") if plataforma.ES_WIN else ""))
         datos.guardar(cfg)
         pub = Path(str(llave) + ".pub").read_text().strip()
         plataforma.copiar_al_portapapeles(pub)
@@ -145,7 +162,7 @@ def api(ruta, d):
     if ruta == "/api/modo":
         m = d.get("modo")
         if m not in ("asus", "universal"):
-            return {"ok": False, "error": "Modo inválido."}
+            return {"ok": False, "error": datos.tr("Modo inválido.", "Invalid mode.")}
         cfg["modo"] = m
         det = universal.detectar_router(cfg["router_ip"], Estado.simulado)
         cfg["marca"] = det["marca"]
@@ -225,7 +242,7 @@ def api(ruta, d):
             titulos = set(d.get("titulos") or [])
             elegidas = [x for x in recs if x.titulo in titulos]
             if not elegidas:
-                return {"ok": False, "error": "Las recomendaciones cambiaron; vuelve a analizar."}
+                return {"ok": False, "error": datos.tr("Las recomendaciones cambiaron; vuelve a analizar.", "The recommendations changed; analyze again.")}
             fallidos, acciones = reglas.aplicar(r, nv, elegidas)
         return {"ok": not fallidos, "fallidos": fallidos, "acciones": acciones, "aplicadas": [x.titulo for x in elegidas],
                 "protegido": any(x.accion == "wan" for x in elegidas)}
@@ -240,7 +257,7 @@ def api(ruta, d):
         nombre = Path(str(d.get("archivo", ""))).name
         archivo = datos.RESPALDOS / nombre
         if not nombre.startswith("cambios_") or not archivo.exists():
-            return {"ok": False, "error": "Respaldo no encontrado."}
+            return {"ok": False, "error": datos.tr("Respaldo no encontrado.", "Backup not found.")}
         with Estado.router_lock:
             acciones = reglas.deshacer(router(), archivo)
         return {"ok": True, "acciones": acciones}
@@ -264,26 +281,28 @@ def api(ruta, d):
             datos.guardar(cfg)
         tok = cfg.get("telegram_token")
         if not tok:
-            return {"ok": False, "error": "Pega primero el token de tu bot."}
+            return {"ok": False, "error": datos.tr("Pega primero el token de tu bot.", "Paste your bot's token first.")}
         if d.get("accion") == "vincular":
             r = plataforma.telegram(tok, "getUpdates") or {}
             chats = [u.get("message", {}).get("chat", {}) for u in r.get("result", []) if u.get("message")]
             if not r.get("ok"):
-                return {"ok": False, "error": "Telegram no aceptó el token. Revísalo."}
+                return {"ok": False, "error": datos.tr("Telegram no aceptó el token. Revísalo.", "Telegram rejected the token. Check it.")}
             if not chats:
-                return {"ok": False, "error": "Aún no veo tu mensaje: abre tu bot en Telegram, mándale 'hola' y vuelve a intentar."}
+                return {"ok": False, "error": datos.tr("Aún no veo tu mensaje: abre tu bot en Telegram, mándale 'hola' y vuelve a intentar.",
+                                                       "I don't see your message yet: open your bot in Telegram, send it 'hello' and try again.")}
             cfg["telegram_chat"] = str(chats[-1]["id"])
             datos.guardar(cfg)
-            salud.avisar(cfg, "✅ Avisos activados: aquí te avisaré si algo falla en tu red.")
-            return {"ok": True, "mensaje": f"Vinculado con {chats[-1].get('first_name') or 'tu chat'}. Te mandé un mensaje de prueba."}
+            salud.avisar(cfg, datos.tr("✅ Avisos activados: aquí te avisaré si algo falla en tu red.", "✅ Alerts on: I'll tell you here if something fails on your network."))
+            quien = chats[-1].get("first_name") or datos.tr("tu chat", "your chat")
+            return {"ok": True, "mensaje": datos.tr(f"Vinculado con {quien}. Te mandé un mensaje de prueba.", f"Linked with {quien}. I sent you a test message.")}
         if d.get("accion") == "quitar":
             cfg["telegram_token"] = cfg["telegram_chat"] = ""
             datos.guardar(cfg)
-            return {"ok": True, "mensaje": "Avisos por Telegram desactivados."}
+            return {"ok": True, "mensaje": datos.tr("Avisos por Telegram desactivados.", "Telegram alerts turned off.")}
         return {"ok": True}
 
     if ruta == "/api/probar_aviso":
-        salud.avisar(cfg, "🔔 Aviso de prueba: si lees esto, los avisos funcionan.")
+        salud.avisar(cfg, datos.tr("🔔 Aviso de prueba: si lees esto, los avisos funcionan.", "🔔 Test alert: if you can read this, alerts work."))
         return {"ok": True}
 
     if ruta == "/api/ignorar":
@@ -306,8 +325,33 @@ def api(ruta, d):
         with Estado.lock:
             return {"activo": Estado.monitor_on, "muestras": list(Estado.muestras)}
 
+    if ruta == "/api/ping":
+        return sesion_ping(cfg).estado()
+    if ruta == "/api/ping/config":
+        ses = sesion_ping(cfg)
+        malos = ses.configurar(str(d.get("texto", "")), d.get("intervalo"), d.get("timeout_ms"))
+        cfg["ping_hosts"], cfg["ping_intervalo"], cfg["ping_timeout_ms"] = ses.estado()["texto"], ses.intervalo, ses.timeout_ms
+        datos.guardar(cfg)
+        return {**ses.estado(), "invalidos": malos}
+    if ruta == "/api/ping/iniciar":
+        ses = sesion_ping(cfg)
+        if not ses.hosts:
+            return {"ok": False, "error": datos.tr("Agrega al menos un host.", "Add at least one host.")}
+        ses.iniciar()
+        return ses.estado()
+    if ruta == "/api/ping/detener":
+        sesion_ping(cfg).detener()
+        return sesion_ping(cfg).estado()
+    if ruta == "/api/ping/copiar":            # respaldo si el navegador no deja usar el portapapeles
+        plataforma.copiar_al_portapapeles(multiping.exportar_tsv(sesion_ping(cfg), datos.IDIOMA))
+        return {"ok": True}
+    if ruta == "/api/ping/reiniciar":
+        sesion_ping(cfg).reiniciar()
+        return sesion_ping(cfg).estado()
+
     if ruta == "/api/salir":
         Estado.monitor_on = False
+        Estado.pings.detener()
         threading.Timer(0.5, lambda: os._exit(0)).start()
         return {"ok": True}
     raise KeyError(ruta)
@@ -329,11 +373,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _exportar_ping(self, d):
+        """Descarga del archivo (TXT, CSV, Excel). Además deja una copia en ~/.spidernet/reportes/ping."""
+        cfg = datos.cargar()
+        cuerpo, tipo, nombre = multiping.exportar(sesion_ping(cfg), str(d.get("formato", "txt")), datos.IDIOMA, "SPIDERNET")
+        copia = datos.REPORTES / "ping" / nombre
+        if not nombre.endswith(".tsv"):                 # "copiar" no deja archivo
+            copia.parent.mkdir(parents=True, exist_ok=True)
+            copia.write_bytes(cuerpo)
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Disposition", f'attachment; filename="{nombre}"')
+        self.send_header("X-Archivo", nombre)
+        self.send_header("X-Copia", str(copia).encode("ascii", "replace").decode())
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(cuerpo)))
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
     def do_GET(self):
         if not self._host_ok():
             return self._enviar(403, {"error": "host"})
         if self.path in ("/", "/index.html"):
-            return self._enviar(200, HTML.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
+            pagina = HTML.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
+            pagina = pagina.replace("<!--I18N-->", "<script>" + (HTML.parent / "i18n.js").read_text(encoding="utf-8") + "</script>")
+            return self._enviar(200, pagina.encode(), "text/html; charset=utf-8")
         if self.path == "/api/ping":
             return self._enviar(200, {"ok": True, "app": "spidernet"})
         self._enviar(404, {"error": "no existe"})
@@ -344,11 +408,13 @@ class Handler(BaseHTTPRequestHandler):
         largo = int(self.headers.get("Content-Length") or 0)
         try:
             d = json.loads(self.rfile.read(largo) or b"{}") if largo else {}
+            if self.path == "/api/ping/exportar":
+                return self._exportar_ping(d)
             self._enviar(200, api(self.path, d))
         except KeyError:
             self._enviar(404, {"error": "no existe"})
         except ConnectionError as e:
-            self._enviar(502, {"error": f"No pude conectar al router: {e}"})
+            self._enviar(502, {"error": datos.tr("No pude conectar al router: ", "Couldn't connect to the router: ") + str(e)})
         except Exception as e:
             self._enviar(500, {"error": f"{type(e).__name__}: {e}"})
 

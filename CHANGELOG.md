@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-11-29
+- **Español / English:** botón ES|EN en el encabezado. Cambia toda la interfaz, los consejos, las recomendaciones y los avisos de Telegram.
+  *Spanish / English switch in the header: the whole UI, advice, recommendations and Telegram alerts.*
+- **Ping múltiple (pestaña nueva):** ping automático a varios hosts e IPs cada N segundos (con nombre opcional y ping por puerto TCP),
+  tabla con enviados, éxitos, fallos, pérdida, promedio/mín/máx y gráfica de los últimos 30; exporta a **TXT, CSV y Excel (.xlsx)** o copia la tabla.
+  *Multi-ping tab with export to TXT, CSV and Excel, or copy to clipboard.*
+- Versión visible en el encabezado y en el arranque.
+
 ## 1.0.0 — 2026-11-29
 Primera versión pública / first public release.
 

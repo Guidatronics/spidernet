@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spidernet import plataforma, reglas, router as rt, universal  # noqa: E402
+from spidernet import datos, multiping, plataforma, reglas, router as rt, universal  # noqa: E402
 
 NETSH_ES = """
 Hay 1 interfaz en el sistema:
@@ -261,6 +261,67 @@ class Universal(unittest.TestCase):
         self.assertIn("Forward Rules", universal.ajuste("huawei", "dmz"))
         self.assertEqual(universal.ajuste("tenda", "wifi"), universal.GENERICO["wifi"])
 
+
+
+class PingMultiple(unittest.TestCase):
+    def test_interpretar(self):
+        self.assertEqual(multiping.interpretar("Cámara = 192.168.1.20:554"), {"etiqueta": "Cámara", "host": "192.168.1.20", "puerto": 554})
+        self.assertEqual(multiping.interpretar("google.com")["puerto"], None)
+        self.assertIsNone(multiping.interpretar("# comentario"))
+        with self.assertRaises(ValueError):
+            multiping.interpretar("mal host!!")
+
+    def test_separar_sin_duplicados(self):
+        hosts, malos = multiping.separar("8.8.8.8, 8.8.8.8\n1.1.1.1;; mal host!!")
+        self.assertEqual([h["host"] for h in hosts], ["8.8.8.8", "1.1.1.1"])
+        self.assertEqual(malos, ["mal host!!"])
+
+    def _sesion(self):
+        s = multiping.Sesion()
+        s.configurar("A = 192.0.2.1\nB = 192.0.2.2", 5)
+        a, b = s.hosts
+        for ms in (10.0, 20.0, None):                       # A: 2 de 3
+            s._ping = lambda h, ms=ms: (h, "192.0.2.1" if h is a else "192.0.2.2", ms if h is a else None, "")
+            s.ronda_de_pings()
+        return s
+
+    def test_estadisticas(self):
+        f = {x["etiqueta"]: x for x in self._sesion().filas()}
+        self.assertEqual((f["A"]["enviados"], f["A"]["ok"], f["A"]["fallos"], f["A"]["promedio"]), (3, 2, 1, 15.0))
+        self.assertEqual(f["A"]["perdida"], 33.3)
+        self.assertEqual(f["B"]["estado"], "caido")
+
+    def test_exportar(self):
+        s = self._sesion()
+        datos.IDIOMA = "en"
+        txt = multiping.exportar_txt(s, "en")
+        self.assertIn("Succeeded", txt)
+        csv_es = multiping.exportar_csv(s, "es")
+        self.assertIn("Exitosos;Fallidos", csv_es)
+        self.assertIn("15,0", csv_es)                        # decimales con coma para Excel en español
+        import io, zipfile
+        z = zipfile.ZipFile(io.BytesIO(multiping.exportar_xlsx(s, "es")))
+        self.assertIn("xl/worksheets/sheet2.xml", z.namelist())
+        self.assertIn("Resumen", z.read("xl/workbook.xml").decode())
+        datos.IDIOMA = "es"
+
+
+class Idioma(unittest.TestCase):
+    def tearDown(self):
+        datos.IDIOMA = "es"
+
+    def test_consejos_en_ingles(self):
+        datos.IDIOMA = "en"
+        cs, _ = universal.consejos(None, {"router_ip": "192.168.1.1"}, "tplink")
+        self.assertTrue(any(c["titulo"] == "Turn off WPS" for c in cs))
+        self.assertTrue(any("Advanced → System → Firmware Update" in c["porque"] for c in cs))
+
+    def test_recomendaciones_en_ingles(self):
+        datos.IDIOMA = "en"
+        sim = rt.RouterSimulado({})
+        recs, notas = reglas.recomendar(sim.nvram(), None, {}, None, [])
+        self.assertIn("Turn off WPS", [r.titulo for r in recs])
+        self.assertTrue(any("DOUBLE NAT" in n for n in notas))
 
 if __name__ == "__main__":
     unittest.main()
