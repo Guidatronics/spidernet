@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 — 2026-11-29
+- **¿El lag es de tu WiFi o de tu proveedor?** Durante la prueba de velocidad se mide el ping a internet y a tu router: si el de tu router sube, el lag es del WiFi (y el QoS no ayuda); si no, es de la línea. El bufferbloat ahora se mide como lo sienten juegos y llamadas.
+  *Is your lag Wi-Fi or provider? The diagnosis splits loaded latency into Wi-Fi vs line.*
+- **Detector de microcortes** (ambos modos): en el router en modo ASUS, en la computadora en modo universal. Dice dónde fue cada corte y avisa de los de 30 s o más y si hay 3 en una hora.
+  *Micro-outage detector with location of each drop and alerts.*
+- **Mapa de cobertura WiFi** por cuarto (pestaña nueva), con el nodo AiMesh en modo ASUS.
+  *Wi-Fi coverage map by room.*
+- **Modo ASUS:** salud del router (temperaturas, carga, memoria), aviso de **firmware nuevo** y tarjeta de **AiProtection** con aviso de ataques y equipos infectados.
+  *ASUS mode: router health, new-firmware alerts and AiProtection threats.*
+- Si Cloudflare limita las pruebas de velocidad (demasiadas seguidas), el panel lo dice claro.
+
 ## 1.2.1 — 2026-11-29
 - **El programa de Mac ahora es universal:** un solo `SPIDERNET-1.2.1-macos.zip` para Mac con **Apple Silicon e Intel** (probado en ambos en GitHub Actions).
   *The Mac app is now universal (Apple Silicon + Intel).*

@@ -16,7 +16,8 @@ a = Analysis(
     ["spidernet.py"],
     pathex=[SPECPATH],
     datas=[("spidernet/web", "spidernet/web"), ("LICENSE", ".")],
-    hiddenimports=["spidernet.actualizar", "spidernet.multiping", "spidernet.universal"],
+    hiddenimports=["spidernet.actualizar", "spidernet.multiping", "spidernet.universal", "spidernet.microcortes",
+                   "spidernet.asus_extra", "spidernet.cobertura"],
     excludes=["tkinter", "unittest", "pydoc", "test"],
     noarchive=False,
 )

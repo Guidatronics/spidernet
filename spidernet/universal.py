@@ -423,8 +423,19 @@ def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
              f"You measured {subida:.0f} Mbps upload of the {plan_s:.0f} you pay for: it hurts video calls, streaming and cloud backups."),
           [tr("Repite la prueba por cable.", "Repeat the test over cable."), tr("Si por cable sigue baja, repórtalo a tu proveedor.", "If it's still low over cable, report it to your provider.")], "proveedor")
 
-    # 3) bufferbloat
-    if bloat is not None and bloat >= 60:
+    # 3) bufferbloat: ¿viene del WiFi o de la línea?
+    origen = plataforma.origen_lag(q)
+    if origen == "wifi" and bloat >= 40:
+        gw = q.get("gw_lag_ms")
+        c("alta" if bloat >= 100 else "media", tr(f"El lag (+{bloat} ms) viene de tu WiFi, no de tu proveedor", f"The lag (+{bloat} ms) comes from your Wi-Fi, not your provider"),
+          tr(f"Mientras la línea estaba llena, el ping a tu propio router subió +{gw} ms: la fila se forma en el WiFi o en esta computadora. "
+             "El QoS del router no arregla esto.",
+             f"While the line was full, ping to your own router rose +{gw} ms: the queue forms on the Wi-Fi or this computer. "
+             "Router QoS doesn't fix this."),
+          [tr("Acércate al router o usa la red de 5 GHz.", "Move closer to the router or use the 5 GHz network."),
+           tr("Para juegos y videollamadas, mejor por cable.", "For gaming and video calls, cable is best."),
+           tr("Si la casa es grande, un nodo mesh cerca de donde más usas internet.", "If the home is big, a mesh node near where you use the internet most.")], "wifi")
+    elif bloat is not None and bloat >= 60:
         qos = ajuste(marca, "qos")
         pasos = [entra]
         if qos:
@@ -439,6 +450,9 @@ def consejos(diag, cfg, marca, redes_analisis=None, equipos=None):
                             f"ISP modems ({nombre_marca}) usually have no QoS. The fix is your own router "
                             "with adaptive QoS or SQM (for example ASUS or OpenWrt) connected to the modem."))
         pasos.append(tr("Vuelve a correr el diagnóstico: la nota de LATENCIA_CARGA debería subir a A o B.", "Run the diagnosis again: the LOADED_LATENCY grade should go up to A or B."))
+        if origen == "linea":
+            pasos.insert(1, tr(f"Medido: el ping a tu router casi no sube (+{q.get('gw_lag_ms')} ms), así que la fila está en la línea o el módem del proveedor: aquí el QoS sí ayuda.",
+                               f"Measured: ping to your router barely rises (+{q.get('gw_lag_ms')} ms), so the queue is on the provider's line or modem: QoS does help here."))
         c("alta" if bloat >= 150 else "media", tr(f"Bufferbloat: la latencia sube +{bloat} ms cuando la línea está ocupada", f"Bufferbloat: latency rises +{bloat} ms when the line is busy"),
           tr("Cuando alguien descarga o sube algo, se forma una fila en el módem y todo lo demás espera: lag en juegos, "
              "videollamadas que se congelan. Se arregla limitando un poco la velocidad para que la fila nunca se forme (QoS).",

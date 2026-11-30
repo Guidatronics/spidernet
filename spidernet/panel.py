@@ -15,7 +15,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import actualizar, datos, multiping, plataforma, reglas, router as rt, salud, universal
+from . import actualizar, asus_extra, cobertura, datos, microcortes, multiping, plataforma, reglas, router as rt, salud, universal
 
 PUERTO = int(os.environ.get("SPIDERNET_PUERTO", "8877"))
 HTML = Path(__file__).resolve().parent / "web" / "panel.html"
@@ -88,6 +88,62 @@ def bucle_monitor():
                 if not Estado.monitor_on:
                     break
                 time.sleep(1)
+
+
+def _demo_monitoreo():
+    """Datos de ejemplo para el modo simulado (capturas y pruebas)."""
+    import time as _t
+    ahora = int(_t.time())
+    ej = [(ahora - 3600 * 5, 4, True), (ahora - 3600 * 29, 37, True), (ahora - 3600 * 50, 3, False)]
+    cortes = [{"inicio": datetime.fromtimestamp(t).isoformat(timespec="seconds"), "seg": s, "vecino_ok": ok, "desde": "router", "ts": t}
+              for t, s, ok in ej]
+    res = {"dia": {"n": 1, "seg": 4, "mayor": 4}, "semana": {"n": 3, "seg": 44, "mayor": 37}, "mes": {"n": 9, "seg": 121, "mayor": 37},
+           "ultimos": [{**c, "donde": microcortes.donde(c)} for c in cortes]}
+    hist = [{"fecha": datetime.fromtimestamp(ahora - i * 1800).isoformat(timespec="seconds"), "cpu_c": round(54 + 2.5 * __import__("math").sin(i / 7.6), 1)} for i in range(96, 0, -1)]
+    return {"cortes": res, "detector": True,
+            "router": {"cpu_c": 56.2, "radios": {"2.4 GHz": 47, "5 GHz": 52}, "carga": 0.31, "mem_pct": 58, "uptime_h": 76.4},
+            "historial": hist,
+            "firmware": {"hay_nuevo": True, "actual": "3.0.0.6.102_34791", "disponible": "3.0.0.6.102_37526", "modelo": "RT-AX88U PRO",
+                         "fecha": datetime.now().isoformat(timespec="seconds")},
+            "aiprotection": {"hay_datos": True, "total": 212, "desde": "2025-03-02T10:00:00",
+                             "dia": {"1": 0, "2": 2, "3": 0}, "semana": {"1": 0, "2": 11, "3": 0}, "mes": {"1": 1, "2": 47, "3": 0},
+                             "siempre": {"1": 3, "2": 207, "3": 2},
+                             "equipos_mes": [{"nombre": "TV-sala", "eventos": 29}, {"nombre": "Laptop", "eventos": 14}, {"nombre": "Tablet", "eventos": 5}],
+                             "ultimos": [{"fecha": datetime.fromtimestamp(ahora - 3600 * h).isoformat(timespec="minutes"), "nombre": n, "tipo": t, "destino": dst}
+                                         for h, n, t, dst in [(2, "TV-sala", "2", "ads-tracker.example"), (7, "Laptop", "2", "free-prize.example"),
+                                                              (30, "TV-sala", "2", "popunder-net.example"), (61, "Tablet", "1", "203.0.113.7")]],
+                             "copia": datetime.now().isoformat(timespec="minutes")}}
+
+
+def monitoreo(cfg, d):
+    """Microcortes (ambos modos) y, en modo ASUS, salud del router, firmware y AiProtection."""
+    if Estado.simulado:
+        return _demo_monitoreo()
+    est = json.loads(salud.ESTADO.read_text(encoding="utf-8")) if salud.ESTADO.exists() else {}
+    out = {"cortes": microcortes.resumen(), "router": est.get("router_salud"), "historial": asus_extra.historial(48),
+           "firmware": est.get("fw"), "aiprotection": None}
+    if modo_actual(cfg) == "universal":
+        try:
+            out["detector"] = microcortes.VIVO.exists() and time.time() - int(microcortes.VIVO.read_text() or 0) < 30
+        except ValueError:
+            out["detector"] = False
+        return out
+    out["detector"] = bool(est.get("router_salud"))
+    if not datos.configurado(cfg):
+        return out
+    r = rt.Router(cfg)
+    with Estado.router_lock:
+        if d.get("vivo"):
+            out["router"] = asus_extra.leer_salud(r)
+            if d.get("firmware"):
+                out["firmware"] = est["fw"] = asus_extra.revisar_firmware(r)
+                est["fw_ts"] = time.time()
+                salud.ESTADO.write_text(json.dumps(est, indent=1, ensure_ascii=False), encoding="utf-8")
+        if d.get("aip") or d.get("vivo"):
+            asus_extra.descargar_aiprotection(r, None if d.get("vivo") else est.get("aip_mtime"))
+        if asus_extra.AIP_LOCAL.exists():
+            out["aiprotection"] = asus_extra.resumen_aiprotection(asus_extra.nombres_equipos(r))
+    return out
 
 
 def api(ruta, d):
@@ -277,6 +333,10 @@ def api(ruta, d):
 
     if ruta == "/api/revision":
         ok, msg = plataforma.programar_revision(bool(d.get("activar")), SCRIPT)
+        if not d.get("activar"):
+            microcortes.detener_local()
+            if modo_actual(cfg) == "asus" and datos.configurado(cfg) and not Estado.simulado:
+                microcortes.detener_router(rt.Router(cfg))
         return {"ok": ok, "mensaje": msg, "activa": plataforma.revision_programada()}
 
     if ruta == "/api/telegram":
@@ -329,6 +389,23 @@ def api(ruta, d):
     if ruta == "/api/monitor":
         with Estado.lock:
             return {"activo": Estado.monitor_on, "muestras": list(Estado.muestras)}
+
+    if ruta == "/api/monitoreo":
+        return monitoreo(cfg, d)
+
+    if ruta == "/api/cobertura":
+        c = cobertura.leer()
+        return {"cuartos": c, "consejos": cobertura.consejos(c)}
+    if ruta == "/api/cobertura/medir":
+        r = None
+        if modo_actual(cfg) == "asus" and not Estado.simulado and datos.configurado(cfg):
+            r = rt.Router(cfg)
+        m = cobertura.medir(str(d.get("cuarto", "")), cfg, r, simulado=Estado.simulado)
+        c = cobertura.leer()
+        return {"medicion": m, "cuartos": c, "consejos": cobertura.consejos(c)}
+    if ruta == "/api/cobertura/borrar":
+        c = cobertura.borrar(str(d.get("cuarto", "")))
+        return {"cuartos": c, "consejos": cobertura.consejos(c)}
 
     if ruta == "/api/actualizacion":
         return actualizar.revisar(cfg, bool(d.get("forzar")))

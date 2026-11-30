@@ -52,7 +52,7 @@ def diagnostico(cfg, dns_extra=None, progreso=print):
     d["ping_router"] = plataforma.latencia_router(cfg["router_ip"])
     d["ping_internet"] = plataforma.latencia("1.1.1.1", 443)
     progreso("Midiendo velocidad y latencia bajo carga (≈30 s)…")
-    d["calidad"] = plataforma.prueba_velocidad()
+    d["calidad"] = plataforma.prueba_velocidad(cfg.get("router_ip"))
     progreso("Comparando servidores DNS…")
     d["dns"] = benchmark_dns(dns_extra)
     d["dispositivos_vistos"] = plataforma.contar_dispositivos()
@@ -81,7 +81,7 @@ def historial_diagnosticos(n=12):
             continue
         q, w = d.get("calidad") or {}, d.get("wifi") or {}
         salida.append({"fecha": d.get("fecha"), "bajada": q.get("bajada_mbps"), "subida": q.get("subida_mbps"),
-                       "bufferbloat": q.get("bufferbloat_ms"), "internet_ms": (d.get("ping_internet") or {}).get("prom"),
+                       "bufferbloat": q.get("bufferbloat_ms"), "lag_wifi": q.get("gw_lag_ms"), "internet_ms": (d.get("ping_internet") or {}).get("prom"),
                        "banda": w.get("banda"), "senal": w.get("senal"), "metodo": q.get("metodo")})
     return salida
 
@@ -189,7 +189,12 @@ def recomendar(nv, diag, cfg, escaneo=None, clientes=None):
 
     q = (diag or {}).get("calidad") or {}
     bajada, subida, bloat = cfg.get("plan_bajada_mbps") or 0, cfg.get("plan_subida_mbps") or 0, q.get("bufferbloat_ms", 0)
-    if bajada and subida and bloat >= 60 and nv.get("qos_enable") != "1":
+    if bloat >= 40 and plataforma.origen_lag(q) == "wifi":
+        notas.append(tr(f"El lag bajo carga (+{bloat} ms) viene del WiFi de esta computadora (el ping a tu router subió +{q.get('gw_lag_ms')} ms), "
+                        "no de tu proveedor: el QoS no lo arregla. Acércate al router, usa 5 GHz o cable.",
+                        f"The lag under load (+{bloat} ms) comes from this computer's Wi-Fi (ping to your router rose +{q.get('gw_lag_ms')} ms), "
+                        "not your provider: QoS won't fix it. Move closer to the router, use 5 GHz or a cable."))
+    elif bajada and subida and bloat >= 60 and nv.get("qos_enable") != "1":
         rec(tr("QoS adaptativo al 90% de tu plan", "Adaptive QoS at 90% of your plan"),
             tr(f"Bajo carga tu latencia sube +{bloat} ms (bufferbloat). Limitar al 90% de {bajada:.0f}/{subida:.0f} Mbps "
                "evita la cola en el módem: juegos y videollamadas fluidos aunque alguien descargue. Puede bajar un poco "

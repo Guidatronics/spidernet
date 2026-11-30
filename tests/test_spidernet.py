@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spidernet import actualizar, datos, multiping, plataforma, reglas, router as rt, universal  # noqa: E402
+from spidernet import actualizar, asus_extra, cobertura, datos, microcortes, multiping, plataforma, reglas, router as rt, universal  # noqa: E402
 
 NETSH_ES = """
 Hay 1 interfaz en el sistema:
@@ -364,6 +364,98 @@ class Actualizar(unittest.TestCase):
 
     def test_desactivado(self):
         self.assertEqual(actualizar.revisar({"buscar_actualizaciones": False})["activo"], False)
+
+
+class RouterFalso:
+    def __init__(self, respuestas):
+        self.respuestas = respuestas
+
+    def run(self, comando, timeout=45):
+        for clave, texto in self.respuestas.items():
+            if clave in comando:
+                return texto
+        return ""
+
+
+class OrigenDelLag(unittest.TestCase):
+    def test_origen(self):
+        self.assertEqual(plataforma.origen_lag({"bufferbloat_ms": 80, "gw_lag_ms": 60}), "wifi")
+        self.assertEqual(plataforma.origen_lag({"bufferbloat_ms": 80, "gw_lag_ms": 5}), "linea")
+        self.assertIsNone(plataforma.origen_lag({"bufferbloat_ms": 12, "gw_lag_ms": 10}))
+        self.assertIsNone(plataforma.origen_lag({"bufferbloat_ms": 80}))
+
+    def test_consejo_wifi_sin_qos(self):
+        diag = {"calidad": {"bufferbloat_ms": 90, "gw_lag_ms": 70}}
+        cs, _ = universal.consejos(diag, {"router_ip": "192.168.1.1"}, "huawei")
+        titulos = " | ".join(c["titulo"] for c in cs)
+        self.assertIn("viene de tu WiFi", titulos)
+        self.assertNotIn("Bufferbloat", titulos)
+
+
+class Microcortes(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp())
+        self.orig = microcortes.CORTES
+        microcortes.CORTES = self.tmp / "microcortes.jsonl"
+
+    def tearDown(self):
+        microcortes.CORTES = self.orig
+
+    def test_recoger_y_avisar(self):
+        import time as t
+        ahora = int(t.time())
+        r = RouterFalso({"spidernet_cortes.log": f"{ahora - 60} {ahora - 20} vecino_ok\n{ahora - 30} {ahora - 26} vecino_falla\n"})
+        nuevos = microcortes.recoger_router(r)
+        self.assertEqual([c["seg"] for c in nuevos], [40, 4])
+        self.assertIn("línea del proveedor", microcortes.donde(nuevos[0]))
+        self.assertIn("módem", microcortes.donde(nuevos[1]))
+        avisos = microcortes.avisos_nuevos(nuevos, {})
+        self.assertEqual(len(avisos), 1)                       # solo el de 40 s (aún no hay 3 en una hora)
+        self.assertEqual(microcortes.resumen()["dia"]["n"], 2)
+
+    def test_tres_en_una_hora(self):
+        import time as t
+        ahora = int(t.time())
+        lineas = "".join(f"{ahora - 900 * i - 5} {ahora - 900 * i} vecino_ok\n" for i in range(3))
+        nuevos = microcortes.recoger_router(RouterFalso({"spidernet_cortes.log": lineas}))
+        estado = {}
+        avisos = microcortes.avisos_nuevos(nuevos, estado)
+        self.assertTrue(any("3 microcortes" in a for a in avisos))
+        self.assertFalse(any("3 microcortes" in a for a in microcortes.avisos_nuevos([], estado)))   # no repite antes de 3 h
+
+
+class ExtrasAsus(unittest.TestCase):
+    def test_salud(self):
+        salida = "CPU 54866\nRADIO 0 2 45\nRADIO 1 1 49\nRADIO 2 1 47\nCARGA 0.15 0.14 0.15\nMEM 1018576 397252\nUP 109020\n"
+        orig = asus_extra.HIST_ROUTER
+        import tempfile
+        asus_extra.HIST_ROUTER = Path(tempfile.mkdtemp()) / "h.jsonl"
+        try:
+            d = asus_extra.leer_salud(RouterFalso({"thermal_zone0": salida}))
+        finally:
+            asus_extra.HIST_ROUTER = orig
+        self.assertEqual(d["cpu_c"], 54.9)
+        self.assertEqual(d["radios"], {"2.4 GHz": 45, "5 GHz": 49, "5 GHz-2": 47})
+        self.assertEqual((d["mem_pct"], d["uptime_h"]), (61, 30.3))
+        self.assertEqual(asus_extra.problemas_salud(d), {})
+        self.assertIn("router_temp", asus_extra.problemas_salud({"cpu_c": 93, "radios": {}}))
+
+    def test_firmware(self):
+        salida = "FLAG 1\nNUEVO 3006_102_38000-gabc\nACTUAL 3.0.0.6.102_37437-g2883f78\nMODELO GT-AX11000_PRO\n"
+        fw = asus_extra.revisar_firmware(RouterFalso({"webs_state_flag": salida}), preguntar_a_asus=False)
+        self.assertTrue(fw["hay_nuevo"])
+        self.assertEqual(fw["disponible"], "3.0.0.6.102_38000-gabc")
+        self.assertEqual(fw["modelo"], "GT-AX11000 PRO")
+
+
+class Cobertura(unittest.TestCase):
+    def test_calificar_y_consejos(self):
+        self.assertEqual(cobertura.calificar({"senal": -50, "jitter_ms": 2, "perdida": 0}), "excelente")
+        self.assertEqual(cobertura.calificar({"senal": -78, "jitter_ms": 2, "perdida": 0}), "mala")
+        d = {"Cochera": {"senal": -78, "calidad": "mala", "nodo": "RT-AX58U"}, "Sala": {"senal": -50, "calidad": "excelente", "nodo": ""}}
+        cs = cobertura.consejos(d)
+        self.assertTrue(any(c.startswith("Cochera") and "Acerca" in c for c in cs))
 
 if __name__ == "__main__":
     unittest.main()

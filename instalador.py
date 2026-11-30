@@ -122,6 +122,11 @@ def instalar():
 
 def desinstalar():
     plataforma.programar_revision(False, ORIGEN / "spidernet.py")
+    try:
+        from spidernet import microcortes
+        microcortes.detener_local()
+    except Exception:
+        pass
     if plataforma.ES_MAC:
         shutil.rmtree(escritorio() / "SPIDERNET.app", ignore_errors=True)
     if plataforma.ES_WIN:

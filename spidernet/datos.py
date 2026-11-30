@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import plataforma
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 CARPETA = Path.home() / ".spidernet"
 CONFIG = CARPETA / "config.json"
 RESPALDOS = CARPETA / "respaldos"

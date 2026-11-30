@@ -92,7 +92,7 @@ def parsear_wifi_mac(out):
     for k, rx in {"phy": r"PHY Mode:\s*(\S+)", "canal": r"Channel:\s*(\d+)",
                   "banda": r"Channel:\s*\d+\s*\((\d)", "ancho": r"Channel:.*?,\s*(\d+)MHz",
                   "senal": r"Signal / Noise:\s*(-?\d+)", "tasa": r"Transmit Rate:\s*(\d+)",
-                  "seguridad": r"Security:\s*(.+)"}.items():
+                  "seguridad": r"Security:\s*(.+)", "ruido": r"Signal / Noise:.*?/\s*(-?\d+)"}.items():
         m = re.search(rx, b)
         if m:
             d[k] = int(m.group(1)) if re.fullmatch(r"-?\d+", m.group(1)) else m.group(1)
@@ -131,9 +131,53 @@ def parsear_wifi_windows(out):
             d["seguridad"] = v
         elif k in ("ssid",):
             d["ssid"] = v
+        elif k in ("bssid",):
+            d["bssid"] = v.lower()
+        elif k in ("physical address", "direccion fisica"):
+            d["mac"] = v.lower()
     if "banda" not in d and d.get("canal"):
         d["banda"] = "2.4 GHz" if d["canal"] <= 14 else "5 GHz"
     return d
+
+
+def mac_wifi():
+    """MAC con la que ESTE equipo está conectado al WiFi (en macOS puede ser la «dirección privada» de esa red)."""
+    if ES_MAC:
+        _, out, _ = run(["networksetup", "-listallhardwareports"])
+        m = re.search(r"Hardware Port: Wi-Fi\s*\nDevice: (\S+)", out)
+        _, out, _ = run(["ifconfig", m.group(1) if m else "en0"])
+        m = re.search(r"ether\s+([0-9a-f:]{17})", out)
+        return m.group(1).upper() if m else ""
+    if ES_WIN:
+        return (info_wifi().get("mac") or "").replace("-", ":").upper()
+    return ""
+
+
+def descarga_rapida(segundos=6, flujos=4):
+    """Descarga corta en paralelo desde Cloudflare (pedazos de 25 MB): lo que da la conexión en este lugar."""
+    curl = curl_bin()
+    if not curl or cloudflare_limitado(curl):
+        return None
+    fin = time.time() + segundos
+
+    def uno(_):
+        total = 0
+        while time.time() < fin - 0.3:
+            resta = max(1, int(fin - time.time()))
+            _, out, _ = run([curl, "-s", "-o", os.devnull, "-m", str(resta), "-w", "%{size_download}",
+                             "https://speed.cloudflare.com/__down?bytes=25000000"], timeout=resta + 5)
+            try:
+                n = int(float(out.strip() or 0))
+            except ValueError:
+                n = 0
+            if n <= 1:
+                break
+            total += n
+        return total
+    t0 = time.time()
+    with ThreadPoolExecutor(flujos) as ex:
+        total = sum(ex.map(uno, range(flujos)))
+    return round(total * 8 / max(time.time() - t0, 1) / 1e6, 1) if total else None
 
 
 def latencia(host, puerto=443, n=10, timeout=2.0, pausa=0.15):
@@ -450,10 +494,65 @@ def curl_bin():
     return shutil.which("curl.exe" if ES_WIN else "curl") or shutil.which("curl")
 
 
-def prueba_velocidad():
-    """Velocidad y latencia bajo carga desde ESTE equipo.
-    macOS: networkQuality (de Apple). Windows/otros: descarga y subida a Cloudflare con curl,
-    midiendo la latencia mientras la línea está llena (bufferbloat)."""
+def latencia_icmp(ip, timeout_ms=1000):
+    """Un ping del sistema con su tiempo en ms (None si no respondió)."""
+    from .multiping import _icmp
+    return _icmp(ip, timeout_ms)
+
+
+def prueba_velocidad(puerta=None, internet="1.1.1.1"):
+    """Velocidad y latencia bajo carga desde ESTE equipo. Mientras la línea está llena hace ping (como los juegos
+    y las llamadas) a internet y al router de casa: si el ping al router también sube, el lag está en el WiFi o
+    la red de casa; si solo sube el de internet, está en la línea del proveedor."""
+    import threading
+    destinos = {"inet": internet, **({"gw": puerta} if puerta else {})}
+    base = {k: [] for k in destinos}
+    carga = {k: [] for k in destinos}
+    alto = threading.Event()
+    for _ in range(5):
+        for k, ip in destinos.items():
+            ms = latencia_icmp(ip)
+            if ms is not None:
+                base[k].append(ms)
+        time.sleep(0.2)
+
+    def muestrear(k, ip):
+        time.sleep(2)                                         # que la línea ya esté llena
+        while not alto.is_set():
+            ms = latencia_icmp(ip, 1500)
+            if ms is not None:
+                carga[k].append(ms)
+            alto.wait(0.5)
+    for k, ip in destinos.items():
+        threading.Thread(target=muestrear, args=(k, ip), daemon=True).start()
+    try:
+        r = _prueba_equipo()
+    finally:
+        alto.set()
+    if not r:
+        return r
+    for k in destinos:
+        if base[k] and len(carga[k]) >= 3:
+            b, c = statistics.median(base[k]), statistics.median(carga[k])
+            r[f"{k}_base_ms"], r[f"{k}_carga_ms"], r[f"{k}_lag_ms"] = round(b, 1), round(c, 1), round(max(0, c - b))
+    if "inet_lag_ms" in r and r.get("metodo", "").startswith("networkQuality"):
+        # networkQuality mide también las colas de su propia prueba (RPM): para el lag "que se siente" usamos el ping
+        r["bufferbloat_prueba_ms"] = r.get("bufferbloat_ms")
+        r.update(rtt_base_ms=r["inet_base_ms"], latencia_cargada_ms=round(r["inet_carga_ms"]), bufferbloat_ms=r["inet_lag_ms"])
+    return r
+
+
+def origen_lag(calidad):
+    """'wifi' si el lag bajo carga viene del WiFi o la red de casa, 'linea' si viene de la línea del proveedor,
+    None si no hay lag que explicar o no se pudo medir."""
+    q = calidad or {}
+    bloat, gw = q.get("bufferbloat_ms"), q.get("gw_lag_ms")
+    if bloat is None or gw is None or bloat < 30:
+        return None
+    return "wifi" if gw >= max(15, bloat * 0.5) else "linea"
+
+
+def _prueba_equipo():
     if ES_MAC and shutil.which("networkQuality"):
         _, out, _ = run(["networkQuality", "-c"], timeout=120)
         try:
@@ -470,10 +569,21 @@ def prueba_velocidad():
     return _prueba_cloudflare()
 
 
+def cloudflare_limitado(curl=None):
+    """True si Cloudflare está limitando las pruebas desde esta conexión (error 429 tras muchas seguidas)."""
+    curl = curl or curl_bin()
+    if not curl:
+        return False
+    _, out, _ = run([curl, "-s", "-o", os.devnull, "-m", "6", "-w", "%{http_code}", "https://speed.cloudflare.com/__down?bytes=1000"], timeout=10)
+    return out.strip() == "429"
+
+
 def _prueba_cloudflare(flujos=6, segundos=10):
     curl = curl_bin()
     if not curl:
         return {}
+    if cloudflare_limitado(curl):
+        return {"limitado": True, "metodo": "Cloudflare (curl)"}
     base = latencia("speed.cloudflare.com", 443, n=6)
     if base.get("perdida", 100) == 100:
         return {}
@@ -498,9 +608,9 @@ def _prueba_cloudflare(flujos=6, segundos=10):
                     n = int(float(out.strip() or 0))
                 except ValueError:
                     n = 0
-                bytes_tot[0] += n
-                if n == 0:
+                if n <= 1:                     # 0 = sin respuesta · 1 = Cloudflare limitó (429)
                     break
+                bytes_tot[0] += n
 
         def medir_carga():
             time.sleep(1.5)

@@ -18,7 +18,7 @@ import time
 from datetime import datetime
 
 from .datos import tr
-from . import datos, plataforma, universal
+from . import asus_extra, datos, microcortes, plataforma, universal
 from .router import Router, ancho, nodos_mesh, speedtest_router, VELOCIDAD
 
 ESTADO = datos.REPORTES / "salud_estado.json"
@@ -111,6 +111,11 @@ def reporte_semanal(cfg):
                              "   (measured over Wi-Fi: your real internet may be faster; over cable it's exact)"))
     else:
         lineas.append(tr("• Sin mediciones de velocidad esta semana.", "• No speed measurements this week."))
+    lineas.append(microcortes.linea_semanal())
+    if datos.modo(cfg) == "asus":
+        aip = asus_extra.linea_semanal()
+        if aip:
+            lineas.append(aip)
     if inc:
         lineas.append(tr(f"• Incidentes: {len(inc)}", f"• Incidents: {len(inc)}"))
         lineas += [f"   – {datetime.fromisoformat(i['fecha']):%d/%m %H:%M}: {i['texto'][:90]}" for i in inc[-5:]]
@@ -121,7 +126,7 @@ def reporte_semanal(cfg):
 
 def velocidad_equipo(origen="manual"):
     """Prueba de velocidad desde ESTA computadora (modo universal), guardada junto a las del router."""
-    q = plataforma.prueba_velocidad()
+    q = plataforma.prueba_velocidad(datos.cargar().get("router_ip"))
     if not q.get("bajada_mbps"):
         raise RuntimeError(tr("No pude medir la velocidad (¿sin internet?).", "Couldn't measure speed (no internet?)."))
     w = plataforma.info_wifi()
@@ -181,6 +186,14 @@ def revisar_universal(cfg, estado, prueba=False, forzar_nocturna=False, forzar_s
     elif inet.get("perdida", 0) >= 50:
         problemas["perdida"] = tr(f"Internet inestable: {inet['perdida']}% de pérdida de paquetes.", f"Unstable internet: {inet['perdida']}% packet loss.")
 
+    try:                                        # microcortes: vigilante ligero en esta computadora
+        microcortes.asegurar_local()
+        for t in microcortes.avisos_nuevos(microcortes.recoger_local(), estado):
+            avisar(cfg, t, prueba)
+            registrar_incidente(t, prueba)
+    except Exception as e:
+        print("microcortes:", e)
+
     equipos, nuevos = universal.descubrir(cfg)
     presentes = {e["clave"] for e in equipos if not e.get("ausente")}
     vig = universal.vigilados()
@@ -230,6 +243,53 @@ def revisar_universal(cfg, estado, prueba=False, forzar_nocturna=False, forzar_s
                     "nuevos": len(nuevos)})
     SALUD.write_text(json.dumps(resumen, indent=1, ensure_ascii=False), encoding="utf-8")
     return resumen
+
+
+def _extras_asus(cfg, r, estado, problemas, prueba):
+    """Modo ASUS: microcortes (detector en el router), salud del router, firmware (1 vez al día) y AiProtection."""
+    try:
+        microcortes.asegurar_router(r)
+        for t in microcortes.avisos_nuevos(microcortes.recoger_router(r), estado):
+            avisar(cfg, t, prueba)
+            registrar_incidente(t, prueba)
+    except Exception as e:
+        print("microcortes:", e)
+    try:
+        sr = asus_extra.leer_salud(r)
+        estado["router_salud"] = sr
+        altos, nuevos_altos = estado.get("salud_alta", {}), {}
+        for k, txt in asus_extra.problemas_salud(sr).items():
+            nuevos_altos[k] = altos.get(k, 0) + 1
+            if nuevos_altos[k] >= 2:                    # 2 revisiones seguidas: no avisar por un pico
+                problemas[k] = txt
+        estado["salud_alta"] = nuevos_altos
+    except Exception as e:
+        print("salud del router:", e)
+    try:
+        if time.time() - estado.get("fw_ts", 0) > 86400:
+            fw = asus_extra.revisar_firmware(r)
+            estado["fw_ts"], estado["fw"] = time.time(), fw
+            if fw["hay_nuevo"] and estado.get("fw_avisado") != fw["disponible"]:
+                avisar(cfg, asus_extra.texto_firmware(fw), prueba)
+                estado["fw_avisado"] = fw["disponible"]
+    except Exception as e:
+        print("firmware:", e)
+    try:
+        mt = asus_extra.descargar_aiprotection(r, estado.get("aip_mtime"))
+        if mt and mt != estado.get("aip_mtime"):
+            estado["aip_mtime"] = mt
+            ultimo = estado.get("aip_ultimo")
+            evs = asus_extra.eventos(ultimo or 0)
+            graves = [e for e in evs if e["tipo"] in ("1", "3")] if ultimo is not None else []   # la 1ª vez no avisa del historial
+            if graves:
+                nombres = asus_extra.nombres_equipos(r)
+                for e in graves[-5:]:
+                    t = asus_extra.texto_evento(e, nombres)
+                    avisar(cfg, t, prueba)
+                    registrar_incidente(t, prueba)
+            estado["aip_ultimo"] = evs[-1]["ts"] if evs else (ultimo if ultimo is not None else int(time.time()))
+    except Exception as e:
+        print("aiprotection:", e)
 
 
 def revisar(prueba=False, forzar_nocturna=False, forzar_semanal=False):
@@ -295,6 +355,9 @@ def revisar(prueba=False, forzar_nocturna=False, forzar_semanal=False):
                 if faltas[mac] >= 2:
                     problemas[f"equipo-{mac}"] = tr(f"{nombre} ({ip}) no está conectado.", f"{nombre} ({ip}) is not connected.")
 
+    if d:
+        _extras_asus(cfg, r, estado, problemas, prueba)
+
     ahora = datetime.now()
     if d and d.get("net") == "ok" and (ahora.hour == 3 or forzar_nocturna) and estado.get("nocturna") != ahora.date().isoformat():
         try:
@@ -335,7 +398,8 @@ def revisar(prueba=False, forzar_nocturna=False, forzar_semanal=False):
                         "enlace": d["cs"].get(int((cfg.get("enlace_mesh") or {}).get("banda", -1)), "") if cfg.get("enlace_mesh") else "",
                         "nodos": f"{sum(d['nodos_ok'].values())}/{len(d['nodos_ok'])}",
                         "reservas": f"{sum(1 for m, i, _ in d['reservas'] if m in d['clientes'] or i in d['vivos'] or m in ignorar)}/{len(d['reservas'])}",
-                        "equipos": len(d["clientes"]), "uptime_h": round(d.get("uptime", 0) / 3600, 1)})
+                        "equipos": len(d["clientes"]), "uptime_h": round(d.get("uptime", 0) / 3600, 1),
+                        "router_salud": estado.get("router_salud"), "firmware": estado.get("fw")})
     SALUD.write_text(json.dumps(resumen, indent=1, ensure_ascii=False), encoding="utf-8")
     return resumen
 

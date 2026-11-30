@@ -186,6 +186,7 @@
   <button data-v="optimizar">optimizar</button>
   <button data-v="monitor">monitor_en_vivo</button>
   <button data-v="ping">ping_multiple</button>
+  <button data-v="cobertura">cobertura_wifi</button>
   <button data-v="historial">historial</button>
   <button data-v="config">configuracion</button>
   <div class="pie"><div id="modo"></div><br><button class="btn sec" style="font-size:11px;padding:5px 8px" onclick="salir()">salir</button></div>
@@ -215,6 +216,24 @@
       <button class="btn" id="b-vel" onclick="velocidadRouter()">medir velocidad real</button>
     </div>
     <div id="vel"></div>
+  </div>
+  <div class="card" data-t="MICROCORTES // LINEA_DE_INTERNET">
+    <p class="mut" style="margin-top:0" id="mc-txt">// cortes de internet de unos segundos que los speedtests no ven · se activa con la revisión automática (configuración) · aviso de cortes de 30 s o más y si hay 3 en una hora</p>
+    <div id="mc" class="vacio">cargando…</div>
+  </div>
+  <div class="card solo-asus" data-t="SALUD_DEL_ROUTER // FIRMWARE">
+    <div class="fila" style="justify-content:space-between;margin-bottom:8px">
+      <span class="mut">// temperatura, carga y memoria del router (cada 10 min) · firmware revisado una vez al día</span>
+      <div class="fila"><button class="btn sec" id="b-rs" onclick="leerRouter()">leer ahora</button><button class="btn sec" id="b-fw" onclick="buscarFirmware()">buscar firmware</button></div>
+    </div>
+    <div id="rs" class="vacio">cargando…</div>
+  </div>
+  <div class="card solo-asus" data-t="SEGURIDAD // AIPROTECTION">
+    <div class="fila" style="justify-content:space-between;margin-bottom:8px">
+      <span class="mut">// amenazas que el router bloqueó (Trend Micro): sitios maliciosos, ataques a vulnerabilidades y equipos infectados · aviso de ataques e infectados</span>
+      <button class="btn sec" id="b-aip" onclick="leerAip()">actualizar</button>
+    </div>
+    <div id="aip" class="vacio">cargando…</div>
   </div>
   <div class="card" id="c-dns" data-t="BENCHMARK_DNS" style="display:none"><table id="t-dns"></table></div>
   <div class="creditos">
@@ -323,6 +342,22 @@
     </div>
     <div id="p-tabla" class="vacio">escribe tus hosts y pulsa INICIAR</div>
   </div>
+</section>
+
+<section class="vista" id="v-cobertura">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./mapa_cobertura.sh --cuarto<span class="cursor"></span></p>
+  <h2>Cobertura WiFi</h2>
+  <p class="sub">camina con tu laptop por la casa: en cada cuarto escribe su nombre y pulsa MEDIR AQUÍ · ≈15 s por cuarto</p>
+  <div class="card" data-t="MEDIR">
+    <div class="fila">
+      <input type="text" id="cb-cuarto" list="cb-lista" placeholder="ej. recámara principal" style="max-width:320px">
+      <datalist id="cb-lista"></datalist>
+      <button class="btn" id="b-cb" onclick="medirCobertura()">medir aquí</button>
+    </div>
+    <p class="mut ayuda">// mide la señal y el ruido del WiFi, el ping a tu router y una descarga corta de prueba · en modo ASUS también a qué nodo quedó conectada</p>
+  </div>
+  <div class="card" data-t="MAPA_DE_LA_CASA"><div id="cb-tabla" class="vacio">todavía no mides ningún cuarto</div></div>
+  <div class="card" data-t="CONSEJOS_DE_COBERTURA"><div id="cb-consejos" class="vacio">—</div></div>
 </section>
 
 <section class="vista" id="v-historial">
@@ -556,6 +591,7 @@ function ir(v) {
   document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
   if (v === "historial") cargarHistorial();
   if (v === "ping") cargarPing();
+  if (v === "cobertura") cargarCobertura();
   if (v === "router" && estado.modo === "universal" && !ir.equiposCargados) { ir.equiposCargados = true; cargarEquipos(); }
 }
 const UNI = () => estado.modo === "universal";
@@ -575,7 +611,7 @@ async function cargarEstado() {
   $("#b-vel").textContent = UNI() ? "medir velocidad" : "medir velocidad real";
   $("#f-nuevos").checked = !!estado.avisar_nuevos;
   $("#f-act").checked = estado.buscar_actualizaciones !== false;
-  if (!cargarEstado.versionRevisada) { cargarEstado.versionRevisada = true; revisarVersion(); }
+  if (!cargarEstado.versionRevisada) { cargarEstado.versionRevisada = true; revisarVersion(); cargarMonitoreo({aip: true}); }
   $("#c-uni-vig").textContent = estado.vigilados ? `// vigilando ${estado.vigilados} equipo${estado.vigilados > 1 ? "s" : ""}` : "// todavía no marcas ningún equipo";
   if (!estado.modo && !cargarEstado.yaDetectado) { cargarEstado.yaDetectado = true; detectar(false); }
   else if (estado.modo && !cargarEstado.yaDetectado) { cargarEstado.yaDetectado = true; detectar(true); }
@@ -614,7 +650,7 @@ function pintarTiles(d, primero) {
   $("#tiles").innerHTML = `
     <div class="tile"><div class="k">BAJADA</div><div class="v">${fmt(d.bajada)} <small>Mbps</small></div>${pctB != null ? `<div class="barra">${barra(pctB, 12)} ${fmt(pctB)}%</div>` : ""}<div class="n">${comp("bajada", true)}</div></div>
     <div class="tile"><div class="k">SUBIDA</div><div class="v">${fmt(d.subida)} <small>Mbps</small></div>${pctS != null ? `<div class="barra">${barra(pctS, 12)} ${fmt(pctS)}%</div>` : ""}<div class="n">${comp("subida", true)}</div></div>
-    <div class="tile"><div class="k">LATENCIA_CARGA</div><div class="v">${n ? `<span class="${n[1]}">${n[0]}</span>` : "—"} <small>+${fmt(d.bufferbloat)} ms</small></div><div class="n">${comp("bufferbloat", false)}</div></div>
+    <div class="tile"><div class="k">LATENCIA_CARGA</div><div class="v">${n ? `<span class="${n[1]}">${n[0]}</span>` : "—"} <small>+${fmt(d.bufferbloat)} ms</small></div><div class="n">${d.lag_wifi != null ? T("wifi +{w} · línea +{l} ms", {w: fmt(d.lag_wifi), l: fmt(Math.max(0, d.bufferbloat - d.lag_wifi))}) + " " : ""}${comp("bufferbloat", false)}</div></div>
     <div class="tile"><div class="k">PING_INTERNET</div><div class="v">${fmt(d.internet_ms, 1)} <small>ms</small></div><div class="n">${comp("internet_ms", false)}</div></div>
     <div class="tile"><div class="k">WIFI_DE_ESTE_EQUIPO</div><div class="v" style="font-size:20px">${esc(d.banda || "cable")}</div><div class="n">señal <span class="${sc}">${d.senal ?? "—"} dBm</span></div></div>`;
 }
@@ -631,6 +667,7 @@ async function diagnosticar() {
     $("#t-dns").innerHTML = "<tr><th>servidor</th><th>respuesta</th><th></th><th>fallos</th></tr>" + dns.map(([n, v], i) =>
       `<tr><td>${esc(n)} ${i === 0 ? '<span class="pill p-ok">más rápido</span>' : ""}</td><td>${v.mediana_ms == null ? '<span class="bad">sin respuesta</span>' : fmt(v.mediana_ms) + " ms"}</td><td class="barra">${v.mediana_ms == null ? "" : barra(v.mediana_ms / max * 100, 16)}</td><td>${v.fallos}</td></tr>`).join("");
     const q = r.diag.calidad || {};
+    if (q.limitado) { toast(T("Cloudflare limitó las pruebas de velocidad por ahora (demasiadas seguidas): vuelve a intentar en unos minutos"), "warn"); return; }
     toast(`diagnóstico completo: ↓${fmt(q.bajada_mbps)} ↑${fmt(q.subida_mbps)} Mbps · latencia bajo carga +${fmt(q.bufferbloat_ms)} ms`, "ok");
   });
 }
@@ -857,6 +894,76 @@ function pintarSalud(s) {
       <span class="mut">${esc((s.fecha || "").replace("T", " "))}</span></div>`
     + (p.length ? p.map(x => `<div class="nota" style="border-color:var(--warn)">${esc(x)}</div>`).join("") : '<div class="ok" style="margin-top:8px">[OK] todo en orden</div>');
 }
+// ── microcortes, salud del router, firmware y AiProtection
+async function cargarMonitoreo(op = {}) {
+  try { const r = await post("/api/monitoreo", op); pintarMonitoreo(r); return r; }
+  catch (e) { $("#mc").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+}
+async function leerRouter() { await ocupado($("#b-rs"), () => cargarMonitoreo({vivo: true})); }
+async function leerAip() { await ocupado($("#b-aip"), () => cargarMonitoreo({aip: true, vivo: true})); }
+async function buscarFirmware() { await ocupado($("#b-fw"), async () => { log("preguntando a ASUS si hay firmware nuevo…"); const r = await cargarMonitoreo({vivo: true, firmware: true});
+  if (r && r.firmware) toast(r.firmware.hay_nuevo ? T("hay firmware nuevo: {v}", {v: r.firmware.disponible}) : T("firmware al día"), "ok"); }); }
+function chispa(vals) { const b = "▁▂▃▄▅▆▇█", v = vals.filter(x => x != null); if (!v.length) return ""; const mn = Math.min(...v), mx = Math.max(...v);
+  return v.slice(-48).map(x => b[mx === mn ? 3 : Math.round((x - mn) / (mx - mn) * 7)]).join(""); }
+function pintarMonitoreo(r) {
+  const c = r.cortes, f = x => `${x.n} <span class="mut">(${x.seg} s)</span>`;
+  $("#mc").className = "";
+  $("#mc").innerHTML = `<div class="fila" style="margin-bottom:8px"><span class="pill ${r.detector ? "p-ok" : "p-mut"}">${r.detector ? "detector activo" : "detector apagado"}</span>${r.detector ? "" : `<span class="mut">${T("actívalo con la revisión automática (configuración, paso 5)")}</span>`}</div>
+    <table><tr><th></th><th>24 h</th><th>7 días</th><th>30 días</th></tr>
+      <tr><td>cortes</td><td class="${c.dia.n ? "warn" : "ok"}">${f(c.dia)}</td><td>${f(c.semana)}</td><td>${f(c.mes)}</td></tr>
+      <tr><td>el más largo</td><td>${c.dia.mayor} s</td><td>${c.semana.mayor} s</td><td>${c.mes.mayor} s</td></tr></table>`
+    + (c.ultimos.length ? `<table style="margin-top:12px"><tr><th>hora</th><th>duración</th><th>dónde</th></tr>${c.ultimos.map(x =>
+        `<tr><td class="mut">${esc(x.inicio.replace("T", " "))}</td><td class="${x.seg >= 30 ? "bad" : "warn"}">${x.seg} s</td><td>${esc(x.donde)}</td></tr>`).join("")}</table>`
+      : '<p class="ok" style="margin-bottom:0">[OK] sin cortes registrados</p>');
+  const s = r.router, fw = r.firmware, h = r.historial || [];
+  if (!s) { $("#rs").className = "vacio"; $("#rs").textContent = "sin lecturas todavía — pulsa LEER AHORA"; }
+  else {
+    const t = v => v == null ? "—" : `<span class="${v >= 85 ? "bad" : v >= 75 ? "warn" : "ok"}">${v} °C</span>`;
+    $("#rs").className = "";
+    $("#rs").innerHTML = `<table><tr><th>procesador</th>${Object.keys(s.radios || {}).map(k => `<th>radio ${esc(k)}</th>`).join("")}<th>carga</th><th>memoria</th><th>encendido</th></tr>
+        <tr><td>${t(s.cpu_c)}</td>${Object.values(s.radios || {}).map(v => `<td>${t(v)}</td>`).join("")}<td>${s.carga ?? "—"}</td><td>${s.mem_pct ?? "—"} %</td><td>${s.uptime_h ?? "—"} h</td></tr></table>
+      ${h.length > 2 ? `<p class="mut" style="margin:10px 0 0">// temperatura del procesador, últimas 48 h: <span class="ok spark">${chispa(h.map(x => x.cpu_c))}</span></p>` : ""}
+      <p style="margin:10px 0 0">${fw ? (fw.hay_nuevo ? `<span class="pill p-warn">firmware nuevo</span> ${esc(fw.disponible)} <span class="mut">${T("· tienes {a} · actualiza desde la app ASUS (también los nodos)", {a: esc(fw.actual)})}</span>`
+        : `<span class="pill p-ok">firmware al día</span> <span class="mut">${esc(fw.actual)}</span>`) : '<span class="mut">firmware: sin revisar todavía</span>'}</p>`;
+  }
+  const a = r.aiprotection;
+  if (!a || !a.hay_datos) { $("#aip").className = "vacio"; $("#aip").textContent = "sin eventos de AiProtection (actívalo en la app ASUS: Seguridad → AiProtection)"; return; }
+  const tipos = [["2", "sitios maliciosos"], ["1", "ataques"], ["3", "equipos infectados"]], nombreTipo = {"1": "ataque", "2": "sitio malicioso", "3": "equipo infectado"};
+  const celda = (per, tp) => { const n = a[per][tp]; return `<td class="${n ? (tp === "2" ? "warn" : "bad") : "mut"}">${n}</td>`; };
+  $("#aip").className = "";
+  $("#aip").innerHTML = `<table><tr><th></th><th>24 h</th><th>7 días</th><th>30 días</th><th>total · ${esc((a.desde || "").slice(0, 10))}</th></tr>
+      ${tipos.map(([tp, n]) => `<tr><td>${n}</td>${celda("dia", tp)}${celda("semana", tp)}${celda("mes", tp)}${celda("siempre", tp)}</tr>`).join("")}</table>
+    ${a.equipos_mes.length ? `<p style="margin:14px 0 4px" class="mut">// equipos con más bloqueos en 30 días</p><div class="fila">${a.equipos_mes.map(e => `<span class="pill p-mut">${esc(e.nombre)} · ${e.eventos}</span>`).join("")}</div>` : ""}
+    <p style="margin:14px 0 4px" class="mut">// últimos bloqueos</p>
+    <table><tr><th>fecha</th><th>equipo</th><th>tipo</th><th>destino</th></tr>${a.ultimos.map(e => `<tr><td class="mut" style="white-space:nowrap">${esc(e.fecha.replace("T", " "))}</td><td>${esc(e.nombre)}</td>
+      <td class="${e.tipo === "2" ? "warn" : "bad"}">${nombreTipo[e.tipo] || esc(e.tipo)}</td><td class="mut">${esc(e.destino)}</td></tr>`).join("")}</table>`;
+}
+
+// ── cobertura WiFi
+async function cargarCobertura() { try { pintarCobertura(await post("/api/cobertura")); } catch (e) { toast(e.message, "bad"); } }
+async function medirCobertura() {
+  const cuarto = $("#cb-cuarto").value.trim(); if (!cuarto) { toast(T("escribe el nombre del cuarto"), "warn"); return; }
+  await ocupado($("#b-cb"), async () => { log(T("midiendo cobertura en «{c}» (≈15 s)…", {c: cuarto}));
+    const r = await post("/api/cobertura/medir", {cuarto}); pintarCobertura(r); const m = r.medicion;
+    toast(T("{c}: {s} dBm · {d} Mbps", {c: cuarto, s: m.senal, d: m.descarga_mbps ?? "—"}), "ok"); $("#cb-cuarto").value = ""; });
+}
+async function borrarCuarto(c) { if (!confirm(tx(`¿Borrar la medición de ${c}?`))) return; pintarCobertura(await post("/api/cobertura/borrar", {cuarto: c})); }
+function pintarCobertura(r) {
+  const d = r.cuartos || {}, nombres = Object.keys(d);
+  $("#cb-lista").innerHTML = nombres.map(n => `<option value="${esc(n)}">`).join("");
+  if (!nombres.length) { $("#cb-tabla").className = "vacio"; $("#cb-tabla").textContent = "todavía no mides ningún cuarto"; $("#cb-consejos").className = "vacio"; $("#cb-consejos").textContent = "—"; return; }
+  const orden = nombres.sort((a, b) => (d[a].senal ?? -100) - (d[b].senal ?? -100));
+  const cls = {excelente: "ok", buena: "ok", regular: "warn", mala: "bad"}, conNodo = orden.some(n => d[n].nodo);
+  $("#cb-tabla").className = "";
+  $("#cb-tabla").innerHTML = `<table><tr><th>cuarto</th><th>calidad</th><th>señal</th><th></th>${conNodo ? "<th>nodo</th>" : ""}<th>banda</th><th>ping</th><th>descarga</th><th>medido</th><th></th></tr>${orden.map(n => { const m = d[n];
+      const pct = Math.max(0, Math.min(100, ((m.senal ?? -90) + 90) / 50 * 100)), k = cls[m.calidad];
+      return `<tr><td><b>${esc(n)}</b></td><td><span class="pill p-${k === "ok" ? "ok" : k === "warn" ? "warn" : "bad"}">${esc(m.calidad)}</span></td>
+        <td class="${k}">${m.senal} dBm</td><td class="barra ${k}">${barra(pct, 10)}</td>${conNodo ? `<td>${esc(m.nodo || "—")}</td>` : ""}<td class="mut">${esc(m.banda || "")} ch ${m.canal ?? "?"}</td>
+        <td>${m.ping_ms != null ? fmt(m.ping_ms, 1) : "—"} ms <span class="mut">±${m.jitter_ms != null ? fmt(m.jitter_ms, 1) : "—"}</span></td><td>${m.descarga_mbps != null ? m.descarga_mbps + " Mbps" : "—"}</td>
+        <td class="mut">${esc((m.fecha || "").replace("T", " "))}</td><td><a href="#" title="borrar" onclick="borrarCuarto(${esc(JSON.stringify(n))});return false" style="text-decoration:none;opacity:.5">✕</a></td></tr>`; }).join("")}</table>`;
+  $("#cb-consejos").className = ""; $("#cb-consejos").innerHTML = (r.consejos || []).map(x => `<div class="nota">${esc(x)}</div>`).join("");
+}
+
 // ── versión nueva
 async function revisarVersion(forzar) {
   try {

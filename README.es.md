@@ -22,12 +22,14 @@ SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**, 
 ### 🌐 Modo universal: cualquier router o módem
 Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET nunca entra a tu router: mide todo desde tu computadora y te dice, paso a paso **para la marca de tu router**, qué cambiar.
 
-- 🩺 **Diagnostica** tu conexión: velocidad contra tu plan, latencia **bajo carga** (bufferbloat), banda, señal y enlace WiFi, pérdida de paquetes, jitter y el DNS más rápido para ti.
+- 🩺 **Diagnostica** tu conexión: velocidad contra tu plan, latencia **bajo carga** (bufferbloat) —y **si ese lag viene de tu WiFi o de tu proveedor**—, banda, señal y enlace WiFi, pérdida de paquetes, jitter y el DNS más rápido para ti.
 - 🔎 **Detecta la marca y modelo de tu router** por su página de inicio de sesión, y si tu proveedor te tiene en **CGNAT** (IP compartida que impide VPN y acceso remoto), con cómo pedir una IP pública.
 - 📋 **Lista todos los equipos de tu red**, te deja ponerles nombre y avisa cuando **se conecta uno desconocido** (detección de intrusos).
 - 📶 **Escanea el WiFi de tus vecinos** y encuentra el canal de 2.4 GHz y el grupo de 5 GHz con menos interferencia.
 - 💡 **Consejos priorizados** con la ruta del menú para tu marca (dónde está el QoS, el canal, el DNS, el DMZ, el WPS…).
 - 🔔 **Vigilancia 24/7** desde la computadora: router, internet y DNS funcionando, y los equipos que marques (cámaras, enchufes, consola) siguen conectados.
+- 📉 **Detector de microcortes:** anota cada corte de internet de unos segundos (los que los speedtests nunca ven) y dónde fue —la línea de tu proveedor o tu WiFi/router—, y te avisa de los largos o repetidos. Evidencia para reclamar.
+- 🗺️ **Mapa de cobertura WiFi:** caminas con tu laptop, mides cada cuarto y ves cuáles están flojos y qué hacer.
 - 📶 **Ping múltiple:** ping a muchos hosts e IPs cada N segundos (o a un puerto TCP para equipos que bloquean el ping) con éxitos, fallos y tiempo promedio en una tabla; exporta a **TXT, CSV o Excel**, o cópiala.
 
 <p align="center"><img src="docs/consejos.jpg" width="820" alt="Consejos priorizados para tu marca de router"></p>
@@ -39,6 +41,9 @@ Todo lo anterior y además SPIDERNET **se conecta a tu router ASUS por SSH**:
 - 🛠️ **Recomienda ajustes del router** y los aplica **solo cuando apruebas cada uno**, siempre con respaldo completo y botón de deshacer.
 - 📡 **Mide la velocidad real desde el propio router** (speedtest de Ookla que traen muchos firmwares ASUS), sin el WiFi de por medio.
 - 🕸️ **Ve toda tu malla AiMesh**: cada equipo, a qué nodo está conectado, su banda y su señal, y vigila el enlace entre nodos.
+- 🌡️ **Salud del router y firmware:** temperatura del procesador y los radios, carga y memoria, y aviso cuando ASUS publica firmware nuevo.
+- 🛡️ **Amenazas de AiProtection:** sitios maliciosos, ataques y equipos infectados que bloqueó el router, por equipo, con aviso de ataques e infectados.
+- 📉 El detector de microcortes corre **en el propio router**: funciona aunque tu computadora esté apagada.
 
 En ambos modos avisa por **Telegram** y/o notificaciones de la computadora, mide la velocidad cada noche y manda un **reporte semanal**.
 
@@ -47,6 +52,8 @@ Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equ
 
 <p align="center"><img src="docs/ping_es.jpg" width="820" alt="Pestaña de ping múltiple con exportación a TXT, CSV y Excel"></p>
 
+<p align="center"><img src="docs/monitoreo_es.jpg" width="820" alt="Microcortes, salud del router, firmware y AiProtection"></p>
+<p align="center"><img src="docs/cobertura_es.jpg" width="820" alt="Mapa de cobertura WiFi por cuarto"></p>
 <p align="center"><img src="docs/red.jpg" width="820" alt="Modo universal: equipos de tu red"></p>
 <p align="center"><img src="docs/equipos.jpg" width="820" alt="Modo ASUS: equipos de toda la malla"></p>
 
@@ -103,12 +110,13 @@ Y consejos que no puede aplicar por ti: doble NAT (y cómo resolverlo con el DMZ
 - **Windows 11 pide Ubicación para escanear el WiFi.** Es una regla de Windows para cualquier escáner WiFi: Configuración → Privacidad → Ubicación → activar.
 - **¿Tiene que quedarse abierto?** No. La vigilancia 24/7 corre sola (launchd en macOS, Programador de tareas en Windows). La computadora debe estar encendida.
 - **Windows Defender o mi antivirus marca el `.exe`.** Los programas sin firma hechos con PyInstaller a veces dan falsos positivos. El `.exe` lo arma GitHub Actions automáticamente a partir del código de este repositorio (ver `.github/workflows`); si prefieres, usa el ZIP de código.
+- **¿El detector de microcortes alenta algo?** No. En modo ASUS corre en el router (un ping cada 2 s). En modo universal es un proceso diminuto en tu computadora (un intento de conexión cada 2 s, alrededor de 1 MB al día); se pausa si tu laptop sale de casa y se detiene al apagar la vigilancia.
 - **¿Se conecta a algo en internet?** Solo para medir (velocidad, DNS, ping), a Telegram si lo activas, y para preguntar a GitHub si hay versión nueva al abrir el panel (se puede apagar en Configuración). Nunca instala nada por su cuenta.
 - **Desinstalar:** apaga la vigilancia en Configuración y borra el programa (con el ZIP de código: ejecuta `desinstalar_mac.command` / `desinstalar_windows.bat`). Tus datos se quedan en `~/.spidernet` (bórralos si quieres). Después puedes desactivar SSH en el router.
 
 ## 🗺️ Próximamente
 
-Linux · ajuste automático para OpenWrt · gráficas del historial de ping · gráficas del historial de velocidad · tráfico por equipo.
+Linux · ajuste automático para OpenWrt · gráficas del historial de ping y cortes · comandos por Telegram (/estado, /velocidad…) · gráficas del historial de velocidad · tráfico por equipo.
 
 ## 🤝 Contribuir
 

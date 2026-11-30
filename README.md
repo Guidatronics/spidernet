@@ -24,12 +24,14 @@ SPIDERNET is a hacker-terminal style web panel that runs **only on your computer
 ### 🌐 Universal mode — any router or ISP modem
 Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET never logs into your router: it measures everything from your computer and tells you, step by step **for your router's brand**, what to change.
 
-- 🩺 **Diagnoses** your connection: speed vs. your plan, latency **under load** (bufferbloat), Wi-Fi band/signal/link rate, packet loss, jitter and the fastest DNS for you.
+- 🩺 **Diagnoses** your connection: speed vs. your plan, latency **under load** (bufferbloat) — and **whether that lag comes from your Wi-Fi or from your provider** —, Wi-Fi band/signal/link rate, packet loss, jitter and the fastest DNS for you.
 - 🔎 **Detects your router's brand and model** from its login page — and whether your provider puts you behind **CGNAT** (a shared IP that blocks VPNs and remote access), with how to ask for a public IP.
 - 📋 **Lists every device on your network**, lets you name them and alerts you when an **unknown device joins** (intruder detection).
 - 📶 **Scans your neighbours' Wi-Fi** and finds the least crowded 2.4 GHz channel and 5 GHz channel group.
 - 💡 **Prioritised advice** with menu paths for your brand (where QoS, channel, DNS, DMZ, WPS… live).
 - 🔔 **24/7 watchdog** from your computer: router, internet and DNS up, and the devices you mark (cameras, plugs, console) still connected.
+- 📉 **Micro-outage detector:** logs every internet drop of a few seconds (the ones speedtests never see) with where it happened — your provider's line or your Wi-Fi/router — and alerts you about long or repeated ones. Evidence for your provider.
+- 🗺️ **Wi-Fi coverage map:** walk around with your laptop, measure each room and see which rooms are weak and what to do.
 - 📶 **Multi-ping:** ping many hosts and IPs every N seconds (or a TCP port for devices that block ping) and watch successes, failures and average time in a table — export to **TXT, CSV or Excel**, or copy it.
 
 <p align="center"><img src="docs/consejos_en.jpg" width="820" alt="Prioritised advice for your router brand (English UI)"></p>
@@ -41,6 +43,9 @@ Everything above, plus SPIDERNET **talks to your ASUS router over SSH**:
 - 🛠️ **Recommends router settings** and applies them **only when you approve each one** — always with a full backup and one-click undo.
 - 📡 **Measures your real internet speed from the router itself** (Ookla speedtest built into many ASUS firmwares) — no Wi-Fi in the way.
 - 🕸️ **Sees your whole AiMesh mesh**: every device, which node it uses, band and signal, and watches the backhaul between nodes.
+- 🌡️ **Router health and firmware:** CPU and radio temperatures, load and memory, and an alert when ASUS releases new firmware.
+- 🛡️ **AiProtection threats:** malicious sites, attacks and infected devices the router blocked, per device, with an alert for attacks and infections.
+- 📉 The micro-outage detector runs **on the router itself**, so it works even with your computer off.
 
 Both modes alert you on **Telegram** and/or desktop notifications, run a nightly speed test and send a **weekly report**.
 
@@ -49,6 +54,8 @@ Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block
 
 <p align="center"><img src="docs/ping_en.jpg" width="820" alt="Multi-ping tab with export to TXT, CSV and Excel"></p>
 
+<p align="center"><img src="docs/monitoreo_en.jpg" width="820" alt="Micro-outages, router health, firmware and AiProtection"></p>
+<p align="center"><img src="docs/cobertura_en.jpg" width="820" alt="Wi-Fi coverage map by room"></p>
 <p align="center"><img src="docs/red.jpg" width="820" alt="Universal mode: devices on your network"></p>
 <p align="center"><img src="docs/equipos.jpg" width="820" alt="ASUS mode: whole-mesh device view"></p>
 
@@ -105,12 +112,13 @@ Plus advice it can't apply for you: double NAT (and how to fix it with your mode
 - **Windows 11 asks for Location to scan Wi-Fi.** That's a Windows rule for any Wi-Fi scanner: Settings → Privacy → Location → on.
 - **Does it need to stay open?** No. The 24/7 watchdog runs on its own (launchd on macOS, Task Scheduler on Windows). The computer must be on.
 - **Windows Defender / my antivirus flags the `.exe`.** Unsigned programs built with PyInstaller sometimes get false positives. The `.exe` is built automatically by GitHub Actions from the code in this repo (see `.github/workflows`); you can also use the source ZIP instead.
+- **Does the micro-outage detector slow anything down?** No. In ASUS mode it runs on the router (one ping every 2 s). In universal mode it's a tiny background process on your computer (one connection attempt every 2 s, about 1 MB a day); it pauses when your laptop leaves home and stops when you turn off the watchdog.
 - **Does it connect to anything on the internet?** Only for measurements (speed test, DNS, ping), Telegram if you turn it on, and a check of GitHub's latest release when the panel opens (you can turn that off in Settings). It never installs anything by itself.
 - **Uninstall:** turn off the watchdog in Settings and delete the program (with the source ZIP: run `desinstalar_mac.command` / `desinstalar_windows.bat`). Your data stays in `~/.spidernet` (delete it if you want). You can then disable SSH on the router.
 
 ## 🗺️ Roadmap
 
-Linux · automatic tuning for OpenWrt · ping history graphs · graphs of the nightly speed history · per-device traffic.
+Linux · automatic tuning for OpenWrt · ping and outage history graphs · Telegram commands (/status, /speed…) · graphs of the nightly speed history · per-device traffic.
 
 ## 🤝 Contributing
 

@@ -5,6 +5,7 @@ SPIDERNET — optimizador y vigía para redes de casa (cualquier router; modo co
     python3 spidernet.py               abre el panel en tu navegador
     python3 spidernet.py --simulado    prueba con datos falsos (no toca nada real; el modo se elige en Configuración)
     python3 spidernet.py salud         una revisión de la red (la usa la tarea automática)
+    python3 spidernet.py microcortes   vigilante de microcortes (lo lanza la revisión automática en modo universal)
     python3 spidernet.py acceso        crea el acceso directo en el escritorio
     python3 spidernet.py --version
 
@@ -22,6 +23,9 @@ def main():
     args = sys.argv[1:]
     if "--version" in args:
         print(f"SPIDERNET {VERSION}")
+    elif "microcortes" in args:
+        from spidernet import microcortes
+        microcortes.detector_local()
     elif "salud" in args:
         salud.revisar(prueba="--prueba" in args, forzar_nocturna="--nocturna" in args, forzar_semanal="--semanal" in args)
     elif "acceso" in args:
