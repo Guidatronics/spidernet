@@ -19,7 +19,7 @@ const I18N = [
   ["> abriendo canal local seguro ... [OK]", "> opening secure local channel ... [OK]"],
   ["> leyendo configuración ...", "> reading settings ..."],
   ["llave SSH configurada [OK]", "SSH key set up [OK]"], ["modo universal [OK]", "universal mode [OK]"], ["sin configurar [!]", "not set up [!]"],
-  ["modo SIMULADO", "SIMULATED mode"], ["modo REAL", "REAL mode"], ["sistema listo_", "system ready_"],
+  ["modo SIMULADO", "SIMULATED mode"], ["· modo SIMULADO ·", "· SIMULATED mode ·"], ["· modo REAL ·", "· REAL mode ·"], ["no está conectado.", "is not connected."], ["modo REAL", "REAL mode"], ["sistema listo_", "system ready_"],
   ["sesión iniciada · router {ip} · modo simulado", "session started · router {ip} · simulated mode"],
   ["sesión iniciada · router {ip} · modo real", "session started · router {ip} · real mode"],
 
@@ -193,7 +193,7 @@ const I18N = [
   ["RESULTADOS", "RESULTS"], ["copiar", "copy"], ["escribe tus hosts y pulsa INICIAR", "type your hosts and press START"],
   ["host", "host"], ["estado", "status"], ["enviados", "sent"], ["éxitos", "succeeded"], ["promedio", "average"], ["mín", "min"], ["máx", "max"], ["último", "last"],
   ["últimos 30", "last 30"], ["esperando", "waiting"], ["falla", "failing"], ["caído", "down"], ["sin resolver", "unresolved"],
-  ["{h} hosts · cada {s} s · ronda {r}", "{h} hosts · every {s} s · round {r}"], ["{n} caídos", "{n} down"], ["{n} con fallas", "{n} failing"],
+  ["{h} hosts · cada {s} s · ronda {r}", "{h} hosts · every {s} s · round {r}"], ["{n} caídos", "{n} down"], ["{n} caído", "{n} down"], ["{n} con fallas", "{n} failing"],
   ["renglones ignorados (no son host ni IP): {x}", "lines ignored (not a host or IP): {x}"], ["lista guardada: {n} hosts", "list saved: {n} hosts"],
   ["ping múltiple detenido", "multi-ping stopped"], ["ping múltiple: {n} hosts cada {s} s", "multi-ping: {n} hosts every {s} s"], ["contadores en cero", "counters reset"],
   ["descargado {f} · copia en {c}", "downloaded {f} · copy in {c}"], ["tabla copiada: pégala en Excel, Sheets o un correo", "table copied: paste it into Excel, Sheets or an email"],
@@ -297,6 +297,8 @@ function tx(s) {
   if (LANG !== "en" || !s || !/[A-Za-zÁÉÍÓÚáéíóúÑñ]{2}/.test(s)) return s;
   const t = s.trim();
   if (EXACTOS.has(t)) return s.replace(t, EXACTOS.get(t));
+  const tn = t.replace(/\s+/g, " ");                       // espacios duros (&nbsp;) cuentan como normales
+  if (tn !== t && EXACTOS.has(tn)) return EXACTOS.get(tn);
   let r = s;
   for (const p of PATRONES) {
     p.rx.lastIndex = 0;

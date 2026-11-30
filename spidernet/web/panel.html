@@ -998,7 +998,7 @@ function pintarPing() {
   $("#p-estado").textContent = T(d.activo ? "midiendo" : "detenido"); $("#p-estado").className = "pill " + (d.activo ? "p-ok" : "p-mut");
   const f = d.filas, caidos = f.filter(x => x.estado === "caido").length, fallan = f.filter(x => x.estado === "falla").length;
   $("#p-resumen").innerHTML = f.length ? T("{h} hosts · cada {s} s · ronda {r}", {h: f.length, s: d.intervalo, r: d.ronda})
-    + (caidos ? ` · <span class="bad">${T("{n} caídos", {n: caidos})}</span>` : "") + (fallan ? ` · <span class="warn">${T("{n} con fallas", {n: fallan})}</span>` : "") : "";
+    + (caidos ? ` · <span class="bad">${T(caidos === 1 ? "{n} caído" : "{n} caídos", {n: caidos})}</span>` : "") + (fallan ? ` · <span class="warn">${T("{n} con fallas", {n: fallan})}</span>` : "") : "";
   if (!f.length) { $("#p-tabla").className = "vacio"; $("#p-tabla").textContent = T("escribe tus hosts y pulsa INICIAR"); return; }
   const est = {esperando: ["p-mut", "esperando"], ok: ["p-ok", "ok"], falla: ["p-warn", "falla"], caido: ["p-bad", "caído"]};
   const ms = v => v == null ? "—" : fmt(v, v < 10 ? 1 : 0);

@@ -40,6 +40,11 @@ Todo lo anterior y además SPIDERNET **se conecta a tu router ASUS por SSH**:
 
 En ambos modos avisa por **Telegram** y/o notificaciones de la computadora, mide la velocidad cada noche y manda un **reporte semanal**.
 
+### 📶 Ping múltiple (en ambos modos)
+Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equipos que bloquean el ping), elige el intervalo y mira en vivo los éxitos, fallos, pérdida y tiempo promedio/mínimo/máximo. Exporta a **TXT, CSV o Excel**, o copia la tabla.
+
+<p align="center"><img src="docs/ping_es.jpg" width="820" alt="Pestaña de ping múltiple con exportación a TXT, CSV y Excel"></p>
+
 <p align="center"><img src="docs/red.jpg" width="820" alt="Modo universal: equipos de tu red"></p>
 <p align="center"><img src="docs/equipos.jpg" width="820" alt="Modo ASUS: equipos de toda la malla"></p>
 

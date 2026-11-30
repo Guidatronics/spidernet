@@ -31,7 +31,7 @@ Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear
 - 🔔 **24/7 watchdog** from your computer: router, internet and DNS up, and the devices you mark (cameras, plugs, console) still connected.
 - 📶 **Multi-ping:** ping many hosts and IPs every N seconds (or a TCP port for devices that block ping) and watch successes, failures and average time in a table — export to **TXT, CSV or Excel**, or copy it.
 
-<p align="center"><img src="docs/consejos.jpg" width="820" alt="Prioritised advice for your router brand"></p>
+<p align="center"><img src="docs/consejos_en.jpg" width="820" alt="Prioritised advice for your router brand (English UI)"></p>
 
 ### ⚡ ASUS mode — full auto-tuning
 Everything above, plus SPIDERNET **talks to your ASUS router over SSH**:
@@ -41,6 +41,11 @@ Everything above, plus SPIDERNET **talks to your ASUS router over SSH**:
 - 🕸️ **Sees your whole AiMesh mesh**: every device, which node it uses, band and signal, and watches the backhaul between nodes.
 
 Both modes alert you on **Telegram** and/or desktop notifications, run a nightly speed test and send a **weekly report**.
+
+### 📶 Multi-ping (both modes)
+Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block ping), pick the interval and watch successes, failures, loss and average/min/max time live. Export to **TXT, CSV or Excel**, or copy the table.
+
+<p align="center"><img src="docs/ping_en.jpg" width="820" alt="Multi-ping tab with export to TXT, CSV and Excel"></p>
 
 <p align="center"><img src="docs/red.jpg" width="820" alt="Universal mode: devices on your network"></p>
 <p align="center"><img src="docs/equipos.jpg" width="820" alt="ASUS mode: whole-mesh device view"></p>
