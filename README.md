@@ -67,11 +67,11 @@ Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block
 | | File | First run |
 |---|---|---|
 | **Windows 10/11** | `SPIDERNET-x.y.z-windows.exe` | Put it in a folder you'll keep (e.g. *Documents*) and double-click. If SmartScreen appears: **More info → Run anyway**. |
-| **macOS 11+** (Apple Silicon) | `SPIDERNET-x.y.z-macos.zip` | Unzip, drag **SPIDERNET** to *Applications*, then **right-click → Open → Open** (or *System Settings → Privacy & Security → Open Anyway*). |
+| **macOS 11+** (Apple Silicon and Intel) | `SPIDERNET-x.y.z-macos.zip` | Unzip, drag **SPIDERNET** to *Applications*, then **right-click → Open → Open** (or *System Settings → Privacy & Security → Open Anyway*). |
 
 The program has no window of its own: it opens the panel in your browser. Keep it in the same place after turning on the 24/7 watchdog (the scheduled check points to it).
 
-**Alternative — source ZIP (needs Python 3.9+):** download `SPIDERNET-x.y.z.zip`, unzip it and double-click `instalar_mac.command` (macOS) or `instalar_windows.bat` (Windows). It also works on Intel Macs.
+**Alternative — source ZIP (needs Python 3.9+):** download `SPIDERNET-x.y.z.zip`, unzip it and double-click `instalar_mac.command` (macOS) or `instalar_windows.bat` (Windows).
 
 **Then (≈1–3 minutes):** the panel opens in your browser and detects your router. Pick your mode (step 0):
    - **Any router (universal):** enter your plan's speed, then mark the devices you want watched (👁). ≈1 minute.

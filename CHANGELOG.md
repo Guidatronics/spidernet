@@ -1,6 +1,8 @@
 # Changelog
 
-## Sin publicar / Unreleased
+## 1.2.1 — 2026-11-29
+- **El programa de Mac ahora es universal:** un solo `SPIDERNET-1.2.1-macos.zip` para Mac con **Apple Silicon e Intel** (probado en ambos en GitHub Actions).
+  *The Mac app is now universal (Apple Silicon + Intel).*
 - Enlace discreto «💚 apoya el proyecto (PayPal)» en los créditos del panel y botón de donación en GitHub.
   *PayPal donation link in the panel credits and a Sponsor button on GitHub.*
 

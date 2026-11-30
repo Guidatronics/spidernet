@@ -65,11 +65,11 @@ Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equ
 | | Archivo | La primera vez |
 |---|---|---|
 | **Windows 10/11** | `SPIDERNET-x.y.z-windows.exe` | Ponlo en una carpeta donde se vaya a quedar (por ejemplo *Documentos*) y dale doble clic. Si aparece SmartScreen: **Más información → Ejecutar de todas formas**. |
-| **macOS 11+** (Apple Silicon) | `SPIDERNET-x.y.z-macos.zip` | Descomprímelo, arrastra **SPIDERNET** a *Aplicaciones* y luego **clic derecho → Abrir → Abrir** (o *Ajustes del Sistema → Privacidad y seguridad → Abrir de todas formas*). |
+| **macOS 11+** (Apple Silicon e Intel) | `SPIDERNET-x.y.z-macos.zip` | Descomprímelo, arrastra **SPIDERNET** a *Aplicaciones* y luego **clic derecho → Abrir → Abrir** (o *Ajustes del Sistema → Privacidad y seguridad → Abrir de todas formas*). |
 
 El programa no tiene ventana propia: abre el panel en tu navegador. No lo cambies de lugar después de activar la vigilancia 24/7 (la revisión programada apunta a él).
 
-**Alternativa: ZIP de código (necesita Python 3.9+):** descarga `SPIDERNET-x.y.z.zip`, descomprímelo y dale doble clic a `instalar_mac.command` (macOS) o `instalar_windows.bat` (Windows). También funciona en Mac con Intel.
+**Alternativa: ZIP de código (necesita Python 3.9+):** descarga `SPIDERNET-x.y.z.zip`, descomprímelo y dale doble clic a `instalar_mac.command` (macOS) o `instalar_windows.bat` (Windows).
 
 **Después (≈1–3 minutos):** se abre el panel en tu navegador y detecta tu router. Elige tu modo (paso 0):
    - **Cualquier router (universal):** escribe la velocidad de tu plan y marca con 👁 los equipos que quieras vigilar. ≈1 minuto.

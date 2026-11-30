@@ -2,6 +2,7 @@
 #   macOS:   pyinstaller spidernet.spec   → dist/SPIDERNET.app
 #   Windows: pyinstaller spidernet.spec   → dist/SPIDERNET.exe
 # Los ejecutables oficiales los arma GitHub Actions (.github/workflows/ejecutables.yml) en cada versión.
+import os
 import sys
 from pathlib import Path
 
@@ -23,7 +24,9 @@ pyz = PYZ(a.pure)
 
 if ES_MAC:
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="SPIDERNET", console=False,
-              icon="assets/spidernet.icns", target_arch=None)
+              icon="assets/spidernet.icns",
+              # universal2 = un solo .app para Mac con Apple Silicon e Intel (requiere un Python universal2 de python.org)
+              target_arch=os.environ.get("SPIDERNET_ARCH") or None)
     coll = COLLECT(exe, a.binaries, a.datas, name="SPIDERNET")
     app = BUNDLE(coll, name="SPIDERNET.app", icon="assets/spidernet.icns", bundle_identifier="com.guidatronics.spidernet",
                  info_plist={"CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION,
