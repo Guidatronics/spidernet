@@ -126,6 +126,7 @@
   .logo{display:flex;align-items:center;gap:10px}
   .gt-mini svg{height:26px;width:auto;display:block;filter:drop-shadow(0 0 4px #00ff6680)}
   .logo .by{font-size:10px;color:var(--gt-or);letter-spacing:.14em;font-weight:700;text-shadow:none}
+  .logo{white-space:nowrap} .logo .ver{font-size:10px;color:var(--gm);border:1px solid var(--line2);padding:1px 6px;letter-spacing:.08em;font-weight:700;text-shadow:none}
   .creditos{margin-top:34px;padding-top:14px;border-top:1px dashed var(--line2);font-size:11px;color:var(--gd);line-height:1.7;display:flex;gap:16px;align-items:flex-start}
   .creditos .gt-mini svg{height:38px;opacity:.95}
   .creditos b{color:var(--gm)} .creditos a{color:var(--gt-cy);text-decoration:none} .creditos a:hover{text-decoration:underline}
@@ -161,7 +162,7 @@
 <div id="boot-l"></div></div>
 
 <header>
-  <div class="logo"><span class="gt-mini"></span><span>SPIDER<span>NET</span> // NET-OPS</span><span class="by">by GUIDATRONICS</span></div>
+  <div class="logo"><span class="gt-mini"></span><span>SPIDER<span>NET</span> // NET-OPS</span><span class="ver" id="h-ver"></span><span class="by">by GUIDATRONICS</span></div>
   <div class="stat"><span>ESTADO: <b id="h-est">…</b></span><span>ROUTER: <b id="h-ip">…</b></span><span>PLAN: <b id="h-plan">…</b></span><span id="h-reloj"></span></div>
 </header>
 
@@ -489,7 +490,7 @@ async function arranque() {
     linea(t); await new Promise(z => setTimeout(z, 150)); }
   try { await cargarEstado();
     linea(`> router ${estado.router_ip}${estado.marca_nombre ? " (" + estado.marca_nombre + ")" : ""} · ${estado.modo === "universal" ? "modo universal [OK]" : estado.configurado ? "llave SSH configurada [OK]" : "sin configurar [!]"}`, estado.configurado ? "" : "warn");
-    linea(`> modo ${estado.simulado ? "SIMULADO" : "REAL"} · sistema listo_`);
+    linea(`> SPIDERNET v${estado.version} · modo ${estado.simulado ? "SIMULADO" : "REAL"} · sistema listo_`);
     log(`sesión iniciada · router ${estado.router_ip} · modo ${estado.simulado ? "simulado" : "real"}`, "ok");
   } catch (e) { linea("> error: " + e.message, "bad"); }
   setTimeout(cerrarBoot, 1600);
@@ -534,7 +535,7 @@ async function cargarEstado() {
   const h = estado.historial_diag; pintarTiles(h[h.length - 1], h.length > 1 ? h[0] : null);
   pintarVelocidad(estado.velocidad); pintarSalud(estado.salud);
   $("#b-mon").textContent = estado.monitor ? "detener" : "iniciar"; if (estado.monitor) iniciarPolling();
-  $("#ver").textContent = estado.version;
+  $("#ver").textContent = estado.version; $("#h-ver").textContent = "v" + estado.version;
   $("#f-escritorio").checked = !!estado.avisos_escritorio; $("#f-wanip").value = estado.wan_ip_esperada || "";
   $("#tg-estado").innerHTML = estado.telegram ? '<span class="ok">[OK] vinculado</span>' : estado.telegram_token_guardado ? '<span class="warn">token guardado · falta vincular</span>' : "sin configurar";
   $("#b-rev").textContent = estado.revision_programada ? "desactivar" : "activar";
