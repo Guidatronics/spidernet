@@ -15,7 +15,7 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
   <a href="https://paypal.me/FranciscoGuida1"><img alt="Donate with PayPal" src="https://img.shields.io/badge/PayPal-Donate-00ff66?style=flat-square&logo=paypal&logoColor=white"></a>
 </p>
 
-<p align="center"><img src="docs/panel.jpg" width="820" alt="SPIDERNET panel"></p>
+<p align="center"><img src="docs/panel_en.png" width="880" alt="SPIDERNET panel"></p>
 
 > **Interface language:** Spanish or English — switch with the **ES | EN** button in the header (advice and alerts change too).
 
@@ -34,8 +34,8 @@ Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear
 - 🗺️ **Wi-Fi coverage map:** walk around with your laptop, measure each room and see which rooms are weak and what to do.
 - 📶 **Multi-ping:** ping many hosts and IPs every N seconds (or a TCP port for devices that block ping) and watch successes, failures and average time in a table — export to **TXT, CSV or Excel**, or copy it.
 
-<p align="center"><img src="docs/consejos_en.jpg" width="820" alt="Prioritised advice for your router brand (English UI)"></p>
-<p align="center"><img src="docs/cgnat_en.jpg" width="820" alt="CGNAT detected: how to ask your provider for a public IP"></p>
+<p align="center"><img src="docs/consejos_en.png" width="880" alt="Prioritised advice for your router brand (English UI)"></p>
+<p align="center"><img src="docs/cgnat_en.png" width="880" alt="CGNAT detected: how to ask your provider for a public IP"></p>
 
 ### ⚡ ASUS mode — full auto-tuning
 Everything above, plus SPIDERNET **talks to your ASUS router over SSH**:
@@ -52,12 +52,12 @@ Both modes alert you on **Telegram** and/or desktop notifications, run a nightly
 ### 📶 Multi-ping (both modes)
 Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block ping), pick the interval and watch successes, failures, loss and average/min/max time live. Export to **TXT, CSV or Excel**, or copy the table.
 
-<p align="center"><img src="docs/ping_en.jpg" width="820" alt="Multi-ping tab with export to TXT, CSV and Excel"></p>
+<p align="center"><img src="docs/ping_en.png" width="880" alt="Multi-ping tab with export to TXT, CSV and Excel"></p>
 
-<p align="center"><img src="docs/monitoreo_en.jpg" width="820" alt="Micro-outages, router health, firmware and AiProtection"></p>
-<p align="center"><img src="docs/cobertura_en.jpg" width="820" alt="Wi-Fi coverage map by room"></p>
-<p align="center"><img src="docs/red.jpg" width="820" alt="Universal mode: devices on your network"></p>
-<p align="center"><img src="docs/equipos.jpg" width="820" alt="ASUS mode: whole-mesh device view"></p>
+<p align="center"><img src="docs/monitoreo_en.png" width="880" alt="Micro-outages, router health, firmware and AiProtection"></p>
+<p align="center"><img src="docs/cobertura_en.png" width="880" alt="Wi-Fi coverage map by room"></p>
+<p align="center"><img src="docs/red_en.png" width="880" alt="Universal mode: devices on your network"></p>
+<p align="center"><img src="docs/equipos_en.png" width="880" alt="ASUS mode: whole-mesh device view"></p>
 
 ## ✅ Requirements
 
@@ -123,6 +123,8 @@ Linux · automatic tuning for OpenWrt · ping and outage history graphs · Teleg
 ## 🤝 Contributing
 
 Issues and pull requests are welcome — especially test reports with different ASUS models, ISP modems (so the brand guide gets more exact menu paths) and Windows setups. Please never paste your `~/.spidernet` files or router backups in an issue: they contain your Wi-Fi passwords.
+
+Screenshots are generated in high resolution with `node tools/capturas.mjs` (Google Chrome headless + the panel in simulated mode with demo data).
 
 ## 💚 Support the project
 

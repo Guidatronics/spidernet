@@ -15,7 +15,7 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
   <a href="https://paypal.me/FranciscoGuida1"><img alt="Donar con PayPal" src="https://img.shields.io/badge/PayPal-Donar-00ff66?style=flat-square&logo=paypal&logoColor=white"></a>
 </p>
 
-<p align="center"><img src="docs/panel.jpg" width="820" alt="panel de SPIDERNET"></p>
+<p align="center"><img src="docs/panel_es.png" width="880" alt="panel de SPIDERNET"></p>
 
 SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**, en **español o inglés** (botón **ES | EN** arriba). Tiene dos modos:
 
@@ -32,8 +32,8 @@ Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDE
 - 🗺️ **Mapa de cobertura WiFi:** caminas con tu laptop, mides cada cuarto y ves cuáles están flojos y qué hacer.
 - 📶 **Ping múltiple:** ping a muchos hosts e IPs cada N segundos (o a un puerto TCP para equipos que bloquean el ping) con éxitos, fallos y tiempo promedio en una tabla; exporta a **TXT, CSV o Excel**, o cópiala.
 
-<p align="center"><img src="docs/consejos.jpg" width="820" alt="Consejos priorizados para tu marca de router"></p>
-<p align="center"><img src="docs/cgnat_es.jpg" width="820" alt="CGNAT detectado: cómo pedir a tu proveedor una IP pública"></p>
+<p align="center"><img src="docs/consejos_es.png" width="880" alt="Consejos priorizados para tu marca de router"></p>
+<p align="center"><img src="docs/cgnat_es.png" width="880" alt="CGNAT detectado: cómo pedir a tu proveedor una IP pública"></p>
 
 ### ⚡ Modo ASUS: ajuste automático completo
 Todo lo anterior y además SPIDERNET **se conecta a tu router ASUS por SSH**:
@@ -50,12 +50,12 @@ En ambos modos avisa por **Telegram** y/o notificaciones de la computadora, mide
 ### 📶 Ping múltiple (en ambos modos)
 Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equipos que bloquean el ping), elige el intervalo y mira en vivo los éxitos, fallos, pérdida y tiempo promedio/mínimo/máximo. Exporta a **TXT, CSV o Excel**, o copia la tabla.
 
-<p align="center"><img src="docs/ping_es.jpg" width="820" alt="Pestaña de ping múltiple con exportación a TXT, CSV y Excel"></p>
+<p align="center"><img src="docs/ping_es.png" width="880" alt="Pestaña de ping múltiple con exportación a TXT, CSV y Excel"></p>
 
-<p align="center"><img src="docs/monitoreo_es.jpg" width="820" alt="Microcortes, salud del router, firmware y AiProtection"></p>
-<p align="center"><img src="docs/cobertura_es.jpg" width="820" alt="Mapa de cobertura WiFi por cuarto"></p>
-<p align="center"><img src="docs/red.jpg" width="820" alt="Modo universal: equipos de tu red"></p>
-<p align="center"><img src="docs/equipos.jpg" width="820" alt="Modo ASUS: equipos de toda la malla"></p>
+<p align="center"><img src="docs/monitoreo_es.png" width="880" alt="Microcortes, salud del router, firmware y AiProtection"></p>
+<p align="center"><img src="docs/cobertura_es.png" width="880" alt="Mapa de cobertura WiFi por cuarto"></p>
+<p align="center"><img src="docs/red_es.png" width="880" alt="Modo universal: equipos de tu red"></p>
+<p align="center"><img src="docs/equipos_es.png" width="880" alt="Modo ASUS: equipos de toda la malla"></p>
 
 ## ✅ Requisitos
 
@@ -121,6 +121,8 @@ Linux · ajuste automático para OpenWrt · gráficas del historial de ping y co
 ## 🤝 Contribuir
 
 Issues y pull requests son bienvenidos, sobre todo pruebas con otros modelos ASUS, módems de proveedor (para que la guía por marca tenga rutas de menú más exactas) y configuraciones de Windows. Nunca pegues en un issue tus archivos de `~/.spidernet` ni respaldos del router: contienen las contraseñas de tu WiFi.
+
+Las capturas se generan en alta resolución con `node tools/capturas.mjs` (Google Chrome sin ventana + el panel en modo simulado con datos de demostración).
 
 ## 💚 Apoya el proyecto
 

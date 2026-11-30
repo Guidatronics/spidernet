@@ -5,3 +5,8 @@
 *.ico binary
 *.png binary
 *.jpg binary
+
+# no hace falta en el ZIP de descarga (las capturas pesan ~11 MB)
+docs/ export-ignore
+tools/ export-ignore
+.github/ export-ignore
