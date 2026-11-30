@@ -77,6 +77,8 @@ const I18N = [
   ["ASUS, ROG, AiMesh y ZenWiFi son marcas de ASUSTeK Computer Inc. Este proyecto es independiente: no está afiliado ni respaldado por ASUS.",
    "ASUS, ROG, AiMesh and ZenWiFi are trademarks of ASUSTeK Computer Inc. This project is independent: not affiliated with or endorsed by ASUS."],
 
+  ["💚 apoya el proyecto (PayPal)", "💚 support the project (PayPal)"],
+
   // ── router y equipos
   ["Router y equipos", "Router and devices"], ["Red y equipos", "Network and devices"],
   ["configuración de tu router ASUS y los equipos de toda la malla AiMesh", "your ASUS router settings and the devices on the whole AiMesh mesh"],

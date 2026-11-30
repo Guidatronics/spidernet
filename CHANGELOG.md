@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar / Unreleased
+- Enlace discreto «💚 apoya el proyecto (PayPal)» en los créditos del panel y botón de donación en GitHub.
+  *PayPal donation link in the panel credits and a Sponsor button on GitHub.*
+
 ## 1.2.0 — 2026-11-29
 - **Programa listo para usar, sin Python:** `SPIDERNET-1.2.0-windows.exe` y `SPIDERNET-1.2.0-macos.zip` (Apple Silicon). Los arma y prueba GitHub Actions en Windows y macOS reales.
   *Ready-to-run program, no Python needed (.exe for Windows, .app for macOS), built and smoke-tested by GitHub Actions.*
