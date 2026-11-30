@@ -45,7 +45,7 @@ const I18N = [
   ["sin mediciones todavía — pulsa MEDIR VELOCIDAD REAL", "no measurements yet — press MEASURE REAL SPEED"],
   ["sin mediciones todavía — pulsa MEDIR VELOCIDAD", "no measurements yet — press MEASURE SPEED"],
   ["BAJADA", "DOWNLOAD"], ["SUBIDA", "UPLOAD"], ["LATENCIA_CARGA", "LOADED_LATENCY"], ["PING_INTERNET", "INTERNET_PING"],
-  ["WIFI_DE_ESTE_EQUIPO", "THIS_DEVICE_WIFI"], ["cable", "cable"], ["señal", "signal"], ["vs 1ª medición", "vs 1st measurement"],
+  ["WIFI_DE_ESTE_EQUIPO", "THIS_DEVICE_WIFI"], ["WIFI_MAC", "MAC_WIFI"], ["cable", "cable"], ["señal", "signal"], ["vs 1ª medición", "vs 1st measurement"],
   ["% del plan", "% of plan"], ["({p}% del plan)", "({p}% of plan)"], ["jitter {a} ms · pérdida {b}%", "jitter {a} ms · loss {b}%"],
   ["automático 20/40/80/160", "automatic 20/40/80/160"], ["latencia bajo carga +{n} ms", "latency under load +{n} ms"], ["del plan", "of plan"], ["nocturna", "nightly"], ["manual", "manual"],
   ["servidor", "server"], ["respuesta", "response"], ["fallos", "failures"], ["más rápido", "fastest"], ["sin respuesta", "no response"],

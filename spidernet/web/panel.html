@@ -60,6 +60,7 @@
   .tile .v small{font-size:12px;color:var(--gm);font-weight:400;text-shadow:none}
   .tile .n{font-size:11px;color:var(--gm)}
   .barra{font-size:12px;color:var(--g);white-space:nowrap;overflow:hidden}
+  .barra .lbl{display:inline-block;min-width:9ch}
   .barra i{font-style:normal;color:var(--line2)}
 
   .fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -633,7 +634,7 @@ async function diagnosticar() {
 function pintarVelocidad(h) {
   if (!h || !h.length) { $("#vel").innerHTML = `<div class="vacio">sin mediciones todavía — pulsa ${UNI() ? "MEDIR VELOCIDAD" : "MEDIR VELOCIDAD REAL"}</div>`; return; }
   const u = h[h.length - 1], pb = estado.plan_bajada_mbps || 1000, ps = estado.plan_subida_mbps || 1000;
-  const fila = (k, v, plan) => `<div class="barra">${k.padEnd(7, "\u00a0")} ${barra(v / plan * 100, 30)} <b class="ok">${fmt(v)}</b> Mbps <span class="mut">(${fmt(v / plan * 100)}% del plan)</span></div>`;
+  const fila = (k, v, plan) => `<div class="barra"><span class="lbl">${k}</span>${barra(v / plan * 100, 30)} <b class="ok">${fmt(v)}</b> Mbps <span class="mut">(${fmt(v / plan * 100)}% del plan)</span></div>`;
   $("#vel").innerHTML = fila("BAJADA", u.bajada_mbps, pb) + fila("SUBIDA", u.subida_mbps, ps)
     + `<div class="mut" style="margin-top:6px">ping ${u.ping_ms ?? "—"} ms${u.jitter_ms != null ? ` · jitter ${u.jitter_ms} ms` : ""}${u.perdida_pct != null ? ` · pérdida ${u.perdida_pct}%` : ""}${u.bufferbloat_ms != null ? ` · latencia bajo carga +${u.bufferbloat_ms} ms` : ""} · ${esc(u.servidor)} · ${esc(u.fecha.replace("T", " "))}</div>`
     + (h.length > 1 ? `<table style="margin-top:12px"><tr><th>fecha</th><th>tipo</th><th>bajada</th><th>subida</th><th>ping</th></tr>${[...h].reverse().slice(0, 7).map(x =>
@@ -686,7 +687,7 @@ async function escanear() {
     const r = await post("/api/escanear");
     const max = Math.max(...Object.values(r.puntaje), 1);
     $("#esc-txt").innerHTML = `${r.aps.length} redes vecinas · canal actual <b>${r.actual ?? "?"}</b><br>` +
-      Object.entries(r.puntaje).map(([c, p]) => `<span class="${+c === r.mejor ? "ok" : "mut"}">canal ${String(c).padStart(2, " ")} ${barra(p / max * 100, 16)} ${p}${+c === r.mejor ? " ← recomendado" : ""}</span>`).join("<br>");
+      Object.entries(r.puntaje).map(([c, p]) => `<span class="${+c === r.mejor ? "ok" : "mut"}"><span>canal</span> ${String(c).padStart(2, " ")} ${barra(p / max * 100, 16)} ${p}${+c === r.mejor ? " <span>← recomendado</span>" : ""}</span>`).join("<br>");
     toast(`escaneo listo: canal recomendado ${r.mejor}. Pulsa ANALIZAR ROUTER.`, "ok");
   });
 }
@@ -924,8 +925,8 @@ async function escanearWifi() {
     const mi = r.mi_wifi || {};
     $("#u-wifi").innerHTML = `<p style="margin-top:0">> ${a.total} redes vecinas · 2.4 GHz: <b>${a.en_24}</b> · 5 GHz: <b>${a.en_5}</b>${a.en_6 ? ` · 6 GHz: <b>${a.en_6}</b>` : ""}${mi.canal ? ` · tú estás en el canal <b class="ok">${mi.canal}</b> (${esc(mi.banda)})` : ""}${a.abiertas ? ` · <span class="warn">${a.abiertas} sin contraseña</span>` : ""}</p>
       <div class="fila" style="align-items:flex-start;gap:40px">
-      <div><div class="mut" style="margin-bottom:4px">2.4 GHz · interferencia por canal</div>${Object.entries(a.puntaje_24).map(([c, p]) => `<div class="barra ${+c === a.mejor_24 ? "ok" : "mut"}">canal ${String(c).padStart(2, "\u00a0")} ${barra(p / max24 * 100, 16)} ${p}${+c === a.mejor_24 ? " ← mejor" : ""}</div>`).join("")}</div>
-      <div><div class="mut" style="margin-bottom:4px">5 GHz · interferencia por grupo</div>${Object.entries(a.puntaje_5).map(([g, p]) => `<div class="barra ${g === a.mejor_5 ? "ok" : "mut"}">${g.padEnd(13, "\u00a0")} ${barra(p / max5 * 100, 16)} ${p}${g === a.mejor_5 ? " ← mejor" : ""}</div>`).join("")}</div></div>
+      <div><div class="mut" style="margin-bottom:4px">2.4 GHz · interferencia por canal</div>${Object.entries(a.puntaje_24).map(([c, p]) => `<div class="barra ${+c === a.mejor_24 ? "ok" : "mut"}"><span>canal</span> ${String(c).padStart(2, "\u00a0")} ${barra(p / max24 * 100, 16)} ${p}${+c === a.mejor_24 ? " <span>← mejor</span>" : ""}</div>`).join("")}</div>
+      <div><div class="mut" style="margin-bottom:4px">5 GHz · interferencia por grupo</div>${Object.entries(a.puntaje_5).map(([g, p]) => `<div class="barra ${g === a.mejor_5 ? "ok" : "mut"}">${g.padEnd(13, "\u00a0")} ${barra(p / max5 * 100, 16)} ${p}${g === a.mejor_5 ? " <span>← mejor</span>" : ""}</div>`).join("")}</div></div>
       ${a.nombres_ocultos ? '<p class="mut" style="margin-bottom:0">// macOS oculta los nombres de las redes vecinas: el conteo puede incluir tus propias redes (otra banda o nodos).</p>' : ""}
       <p class="mut" style="margin-bottom:0">// los consejos (pestaña optimizar) ya toman en cuenta este escaneo.</p>`;
     toast(`escaneo listo: mejor canal 2.4 GHz → ${a.mejor_24} · 5 GHz → ${a.mejor_5}`, "ok");
