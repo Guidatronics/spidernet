@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-SPIDERNET — optimizador y vigía para redes ASUS AiMesh · by Guidatronics (MIT)
+SPIDERNET — optimizador y vigía para redes de casa (cualquier router; modo completo para ASUS AiMesh) · by Guidatronics (MIT)
 
     python3 spidernet.py               abre el panel en tu navegador
-    python3 spidernet.py --simulado    prueba con un router falso (no toca nada real)
+    python3 spidernet.py --simulado    prueba con datos falsos (no toca nada real; el modo se elige en Configuración)
     python3 spidernet.py salud         una revisión de la red (la usa la tarea automática)
     python3 spidernet.py acceso        crea el acceso directo en el escritorio
     python3 spidernet.py --version

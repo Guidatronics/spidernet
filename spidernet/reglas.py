@@ -38,6 +38,11 @@ def benchmark_dns(extra=None):
     return res
 
 
+def dns_por_router(ip):
+    """Modo universal: el router reenvía el DNS al del proveedor, así que preguntarle a él sirve de comparación."""
+    return {"Proveedor": [ip, ip]} if ip else {}
+
+
 def diagnostico(cfg, dns_extra=None, progreso=print):
     d = {"fecha": datos.ahora(), "sistema": "Windows" if plataforma.ES_WIN else "macOS" if plataforma.ES_MAC else "otro"}
     progreso("Revisando el WiFi de este equipo…")

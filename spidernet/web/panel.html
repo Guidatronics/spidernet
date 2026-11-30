@@ -132,14 +132,31 @@
   .creditos .or{color:var(--gt-or)}
   #toast{position:fixed;bottom:124px;right:20px;background:#020604;border:1px solid var(--g);padding:10px 14px;max-width:420px;display:none;z-index:40;box-shadow:0 0 20px #00ff6630}
   #toast::before{content:"> ";color:var(--g)}
+  /* modo asus / universal */
+  body:not(.m-uni) .solo-uni{display:none!important}
+  body:not(.m-asus) .solo-asus{display:none!important}
+  body.m-none .tras-modo{display:none!important}
+  .opciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .opcion{all:unset;cursor:pointer;border:1px solid var(--line2);padding:14px 16px;background:#020503;transition:.12s;display:block}
+  .opcion:hover,.opcion.on{border-color:var(--g);box-shadow:0 0 14px #00ff6640}
+  .opcion .t{color:var(--g);font-weight:800;letter-spacing:.05em}
+  .opcion .t::before{content:"( ) ";color:var(--gm)} .opcion.on .t::before{content:"(•) ";color:var(--g)}
+  .opcion .d{color:var(--gm);font-size:12px;margin-top:6px}
+  .consejo{padding:12px 0;border-bottom:1px dashed var(--line)} .consejo:last-child{border:0}
+  .consejo .t{font-weight:700;color:var(--g2)} .consejo .p{color:var(--gm);margin:2px 0 4px}
+  .consejo ol{margin:6px 0 0} .consejo li{color:var(--txt)}
+  .filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .filtros button{all:unset;cursor:pointer;font-size:11px;color:var(--gm);border:1px solid var(--line2);padding:2px 8px;text-transform:uppercase;letter-spacing:.06em}
+  .filtros button.on{color:#000;background:var(--g);border-color:var(--g)}
+  td .ed{all:unset;cursor:pointer;color:var(--gm);font-size:11px;margin-left:6px;opacity:.5} td .ed:hover{opacity:1;color:var(--g)}
   @media (max-width:760px){body{grid-template-columns:1fr} nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line2)} nav .pie,nav .h{display:none} main{padding:18px}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="m-none">
 <div id="boot" onclick="cerrarBoot()">
 <pre id="titulo-app"></pre>
-<div class="sub-app">N E T - O P S &nbsp;·&nbsp; A S U S &nbsp; A i M e s h</div>
+<div class="sub-app">H O M E &nbsp; N E T - O P S &nbsp;·&nbsp; c u a l q u i e r &nbsp; r o u t e r &nbsp;·&nbsp; A S U S &nbsp; A i M e s h</div>
 <div class="firma"><pre id="logo-px"></pre><span>by <b>GUIDATRONICS</b> · dev + automation</span></div>
 <div id="boot-l"></div></div>
 
@@ -151,7 +168,7 @@
 <nav>
   <div class="h">// MÓDULOS</div>
   <button data-v="inicio" class="on">inicio</button>
-  <button data-v="router">router_y_equipos</button>
+  <button data-v="router" id="nav-router">router_y_equipos</button>
   <button data-v="optimizar">optimizar</button>
   <button data-v="monitor">monitor_en_vivo</button>
   <button data-v="historial">historial</button>
@@ -176,9 +193,9 @@
     <div class="fila" style="justify-content:space-between;margin-bottom:6px"><span class="mut">lo que revisa la vigilancia automática (actívala en configuración)</span><button class="btn sec" id="b-salud" onclick="revisarSalud()">revisar ahora</button></div>
     <div id="salud"></div>
   </div>
-  <div class="card" data-t="VELOCIDAD_REAL // DESDE_EL_ROUTER">
+  <div class="card" id="c-vel" data-t="VELOCIDAD_REAL // DESDE_EL_ROUTER">
     <div class="fila" style="justify-content:space-between;margin-bottom:8px">
-      <span class="mut">speedtest de Ookla corriendo en el propio router: mide tu internet sin el WiFi de por medio · ≈30 s · automática cada noche 3:00 am</span>
+      <span class="mut" id="vel-txt">speedtest de Ookla corriendo en el propio router: mide tu internet sin el WiFi de por medio · ≈30 s · automática cada noche 3:00 am</span>
       <button class="btn" id="b-vel" onclick="velocidadRouter()">medir velocidad real</button>
     </div>
     <div id="vel"></div>
@@ -187,7 +204,7 @@
   <div class="creditos">
     <span class="gt-mini"></span>
     <div>
-      <b>SPIDERNET v<span id="ver"></span></b> · optimizador y vigía para redes ASUS AiMesh · creado por <b>Francisco Guida</b> · <span class="or">Guidatronics — dev + automation</span> · <a href="https://github.com/Guidatronics/spidernet" target="_blank" rel="noopener">github.com/Guidatronics/spidernet</a><br>
+      <b>SPIDERNET v<span id="ver"></span></b> · optimizador y vigía para redes de casa (cualquier router · modo completo para ASUS AiMesh) · creado por <b>Francisco Guida</b> · <span class="or">Guidatronics — dev + automation</span> · <a href="https://github.com/Guidatronics/spidernet" target="_blank" rel="noopener">github.com/Guidatronics/spidernet</a><br>
       © 2026 Francisco Guida (Guidatronics). Software libre bajo licencia MIT: puedes usarlo, modificarlo y compartirlo manteniendo este aviso de autoría (ver LICENSE). Se entrega "tal cual", sin garantía.<br>
       Usa: Python y su biblioteca estándar (PSF License) · ssh/ssh-keygen y curl del sistema · networkQuality (macOS) · speedtest de Ookla incluido en el firmware ASUS · API de Telegram (opcional).<br>
       ASUS, ROG, AiMesh y ZenWiFi son marcas de ASUSTeK Computer Inc. Este proyecto es independiente: no está afiliado ni respaldado por ASUS.
@@ -196,24 +213,50 @@
 </section>
 
 <section class="vista" id="v-router">
-  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ssh router "nvram show"<span class="cursor"></span></p>
-  <h2>Router y equipos</h2>
-  <p class="sub">configuración de tu router ASUS y los equipos de toda la malla AiMesh</p>
-  <div class="card" data-t="CONFIG_ACTUAL"><div class="fila" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sec" onclick="cargarRouter()">actualizar</button></div><div id="r-resumen" class="vacio">pulsa ACTUALIZAR para leer el router</div></div>
-  <div class="card" data-t="EQUIPOS_DE_LA_RED"><p class="mut" style="margin-top:0">// todos los nodos · ordenados de peor a mejor señal · 🔕 = no avisar si este equipo se desconecta (útil si lo apagas a propósito)</p><div id="r-clientes"></div></div>
+  <p class="prompt solo-asus"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ssh router "nvram show"<span class="cursor"></span></p>
+  <p class="prompt solo-uni"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ arp -a &amp;&amp; wifi --scan<span class="cursor"></span></p>
+  <h2 id="t-router">Router y equipos</h2>
+  <p class="sub solo-asus">configuración de tu router ASUS y los equipos de toda la malla AiMesh</p>
+  <p class="sub solo-uni">tu router, los equipos conectados a tu red y las redes WiFi de tus vecinos — sin entrar al router</p>
+  <div class="card solo-uni" data-t="TU_ROUTER"><div id="u-router" class="vacio">sin detectar</div></div>
+  <div class="card solo-uni" data-t="EQUIPOS_EN_TU_RED">
+    <div class="fila" style="justify-content:space-between;margin-bottom:6px">
+      <span class="mut">// 👁 = vigilar 24/7 (avisa si se desconecta: cámaras, enchufes, consola) · ✎ = ponerle nombre · nuevo = visto por primera vez en las últimas 24 h</span>
+      <button class="btn" id="b-equipos" onclick="cargarEquipos()">buscar equipos</button>
+    </div>
+    <div id="u-equipos" class="vacio">pulsa BUSCAR EQUIPOS (≈8 s)</div>
+  </div>
+  <div class="card solo-uni" data-t="REDES_WIFI_VECINAS">
+    <div class="fila" style="justify-content:space-between;margin-bottom:6px">
+      <span class="mut" id="u-wifi-txt">// busca el canal con menos interferencia, escaneando desde esta computadora (no corta nada · ≈15 s)</span>
+      <button class="btn sec" id="b-wifi" onclick="escanearWifi()">escanear redes</button>
+    </div>
+    <div id="u-wifi"></div>
+  </div>
+  <div class="card solo-asus" data-t="CONFIG_ACTUAL"><div class="fila" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sec" onclick="cargarRouter()">actualizar</button></div><div id="r-resumen" class="vacio">pulsa ACTUALIZAR para leer el router</div></div>
+  <div class="card solo-asus" data-t="EQUIPOS_DE_LA_RED"><p class="mut" style="margin-top:0">// todos los nodos · ordenados de peor a mejor señal · 🔕 = no avisar si este equipo se desconecta (útil si lo apagas a propósito)</p><div id="r-clientes"></div></div>
 </section>
 
 <section class="vista" id="v-optimizar">
   <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./optimizar.sh --preguntar-cada-cambio<span class="cursor"></span></p>
   <h2>Optimizar</h2>
-  <p class="sub">marca lo que quieras aplicar · respaldo automático antes de cada cambio · todo se puede deshacer</p>
-  <div class="card" data-t="ESCANER_CANALES_2.4GHZ">
+  <p class="sub solo-asus">marca lo que quieras aplicar · respaldo automático antes de cada cambio · todo se puede deshacer</p>
+  <p class="sub solo-uni">consejos para tu red ordenados por importancia, con los pasos para tu marca de router · SPIDERNET no cambia nada por ti en este modo</p>
+  <div class="card solo-uni" data-t="CONSEJOS">
+    <div class="fila" style="justify-content:space-between;margin-bottom:6px">
+      <span class="mut">// revisa el último diagnóstico, tus equipos y las redes vecinas (≈25 s) · para mejores consejos ejecuta antes un diagnóstico en inicio</span>
+      <button class="btn" id="b-consejos" onclick="cargarConsejos()">analizar mi red</button>
+    </div>
+    <div class="filtros" id="u-filtros"></div>
+    <div id="u-consejos" class="vacio">pulsa ANALIZAR MI RED</div>
+  </div>
+  <div class="card solo-asus" data-t="ESCANER_CANALES_2.4GHZ">
     <div class="fila" style="justify-content:space-between">
       <span class="mut" id="esc-txt">opcional: busca el canal con menos interferencia de tus vecinos (corta el wifi 2.4 GHz ~5 s)</span>
       <button class="btn sec" id="b-esc" onclick="escanear()">escanear canales</button>
     </div>
   </div>
-  <div class="card" data-t="RECOMENDACIONES">
+  <div class="card solo-asus" data-t="RECOMENDACIONES">
     <div class="fila" style="justify-content:flex-end;margin-bottom:6px">
       <button class="btn sec" id="b-recs" onclick="cargarRecs()">analizar router</button><button class="btn" id="b-aplicar" onclick="confirmarAplicar()" disabled>aplicar seleccionadas</button>
     </div>
@@ -248,19 +291,37 @@
 <section class="vista" id="v-config">
   <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./configurar.sh<span class="cursor"></span></p>
   <h2>Configuración</h2>
-  <p class="sub">5 pasos · conexión por llave SSH: SPIDERNET nunca pide ni guarda la contraseña de tu router</p>
-  <div class="card" data-t="PASO_1 // TUS_DATOS">
+  <p class="sub">elige tu tipo de router y sigue los pasos · SPIDERNET nunca pide ni guarda la contraseña de tu router</p>
+  <div class="card" data-t="PASO_0 // TU_ROUTER">
+    <p style="margin-top:0" id="det-txt" class="mut"><span class="spin"></span> detectando tu router…</p>
+    <div class="opciones">
+      <button class="opcion" id="op-universal" onclick="elegirModo('universal')"><div class="t">CUALQUIER ROUTER O MÓDEM</div>
+        <div class="d">Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE… Diagnóstico, equipos de tu red, redes vecinas, vigilancia 24/7 y consejos paso a paso para tu marca. No entra al router: tú aplicas los cambios. Listo en 1 minuto.</div></button>
+      <button class="opcion" id="op-asus" onclick="elegirModo('asus')"><div class="t">ROUTER ASUS (MODO COMPLETO)</div>
+        <div class="d">Todo lo anterior y además: SPIDERNET optimiza el router por ti (con tu aprobación, respaldo y deshacer), ve toda la malla AiMesh y mide la velocidad desde el router. Requiere activar SSH (≈3 min).</div></button>
+    </div>
+  </div>
+  <div class="card tras-modo" data-t="PASO_1 // TUS_DATOS">
     <div class="form">
       <div><label>ip del router (detectada)</label><input type="text" id="f-ip"></div>
-      <div><label>usuario administrador del router</label><input type="text" id="f-user" placeholder="admin"></div>
-      <div><label>puerto ssh</label><input type="number" id="f-port"></div>
+      <div class="solo-asus"><label>usuario administrador del router</label><input type="text" id="f-user" placeholder="admin"></div>
+      <div class="solo-asus"><label>puerto ssh</label><input type="number" id="f-port"></div>
       <div><label>bajada contratada (Mbps)</label><input type="number" id="f-down" placeholder="ej. 500"></div>
       <div><label>subida contratada (Mbps)</label><input type="number" id="f-up" placeholder="ej. 50"></div>
     </div>
-    <p class="mut" style="margin-top:0">// el usuario es el mismo con el que entras a la web del router (no la contraseña). El plan sale en tu recibo.</p>
-    <div class="fila"><button class="btn" onclick="guardarConfig()">guardar y crear llave</button></div>
+    <p class="mut solo-asus" style="margin-top:0">// el usuario es el mismo con el que entras a la web del router (no la contraseña). El plan sale en tu recibo.</p>
+    <p class="mut solo-uni" style="margin-top:0">// la velocidad contratada sale en tu recibo: sirve para saber si te llega lo que pagas.</p>
+    <div class="fila"><button class="btn" onclick="guardarConfig()"><span class="solo-asus">guardar y crear llave</span><span class="solo-uni">guardar</span></button></div>
   </div>
-  <div class="card" id="c-llave" data-t="PASO_2 // ACTIVAR_SSH_EN_EL_ROUTER" style="display:none">
+  <div class="card solo-uni" data-t="PASO_2 // CONOCE_TU_ROUTER">
+    <div id="c-uni-router" class="vacio">sin detectar</div>
+    <div class="fila" style="margin-top:8px"><button class="btn sec" onclick="detectar()">volver a detectar</button><button class="btn sec" onclick="abrirRouter()">abrir router</button></div>
+  </div>
+  <div class="card solo-uni" data-t="PASO_3 // EQUIPOS_A_VIGILAR">
+    <p style="margin-top:0">En <a href="#" onclick="ir('router');return false">red_y_equipos</a> pulsa <b>buscar equipos</b> y marca con <b>👁</b> los que quieras vigilar (cámaras, enchufes, consola, impresora…). <span class="mut">Funciona mejor con equipos que siempre están encendidos.</span></p>
+    <p class="mut" style="margin:0" id="c-uni-vig"></p>
+  </div>
+  <div class="card solo-asus" id="c-llave" data-t="PASO_2 // ACTIVAR_SSH_EN_EL_ROUTER" style="display:none">
     <ol>
       <li>Abre <b id="l-url"></b> e inicia sesión <span class="mut">(botón “abrir router”)</span>.</li>
       <li>Ve a <b>Administración → Sistema</b> <span class="mut">(Administration → System)</span>.</li>
@@ -270,11 +331,11 @@
     <div class="llave" id="l-llave"></div>
     <div class="fila"><button class="btn sec" onclick="copiar()">copiar llave</button><button class="btn sec" onclick="abrirRouter()">abrir router</button></div>
   </div>
-  <div class="card" data-t="PASO_3 // PROBAR_CONEXION">
+  <div class="card solo-asus" data-t="PASO_3 // PROBAR_CONEXION">
     <div class="fila"><button class="btn" onclick="probar()">probar conexión</button><span id="probar-res" class="mut">// conecta, detecta tu malla AiMesh y aprende cómo se enlazan tus nodos</span></div>
     <div id="probar-det" style="margin-top:10px"></div>
   </div>
-  <div class="card" data-t="PASO_4 // AVISOS">
+  <div class="card tras-modo" data-t="PASO_4 // AVISOS">
     <label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--txt)"><input type="checkbox" id="f-escritorio" onchange="guardarAvisos()" style="width:auto"> notificaciones en esta computadora</label>
     <p style="margin:14px 0 6px"><b>Telegram (opcional)</b> <span class="mut">— avisos en tu celular aunque no estés en casa</span></p>
     <ol class="mut" style="margin-top:0">
@@ -284,10 +345,12 @@
     </ol>
     <div class="fila"><input type="text" id="f-tg" placeholder="123456789:ABC…" style="max-width:360px"><button class="btn sec" onclick="telegramGuardar()">guardar token</button><button class="btn sec" onclick="telegramAccion('vincular')">vincular</button><button class="btn sec" onclick="probarAviso()">aviso de prueba</button><span id="tg-estado" class="mut"></span></div>
   </div>
-  <div class="card" data-t="PASO_5 // REVISION_AUTOMATICA">
-    <p style="margin-top:0">Cada 10 min revisa internet, nodos y equipos con IP fija; cada noche (3 am) mide la velocidad real; los lunes manda un reporte. <span class="mut">Funciona aunque el panel esté cerrado (la computadora debe estar encendida).</span></p>
+  <div class="card tras-modo" data-t="PASO_5 // REVISION_AUTOMATICA">
+    <p style="margin-top:0" class="solo-asus">Cada 10 min revisa internet, nodos y equipos con IP fija; cada noche (3 am) mide la velocidad real; los lunes manda un reporte. <span class="mut">Funciona aunque el panel esté cerrado (la computadora debe estar encendida).</span></p>
+    <p style="margin-top:0" class="solo-uni">Cada 10 min revisa desde esta computadora tu router, internet, el DNS y los equipos marcados con 👁; cada noche (3 am) mide la velocidad; los lunes manda un reporte. <span class="mut">Funciona aunque el panel esté cerrado; la computadora debe estar encendida y en tu red (si es laptop y sales de casa, la vigilancia espera a que vuelvas).</span></p>
     <div class="fila"><button class="btn" id="b-rev" onclick="toggleRevision()">activar</button><span id="rev-estado" class="mut"></span></div>
-    <div class="form" style="margin-top:14px"><div><label>ip esperada del router (solo si usas dmz en el módem)</label><input type="text" id="f-wanip" placeholder="opcional" onchange="guardarWanIp()"></div></div>
+    <label class="solo-uni" style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--txt);margin-top:14px"><input type="checkbox" id="f-nuevos" onchange="guardarNuevos()" style="width:auto"> avisarme cuando se conecte un equipo nuevo a mi red <span class="mut">(detecta intrusos; los celulares con "dirección privada" pueden aparecer como nuevos de vez en cuando)</span></label>
+    <div class="form solo-asus" style="margin-top:14px"><div><label>ip esperada del router (solo si usas dmz en el módem)</label><input type="text" id="f-wanip" placeholder="opcional" onchange="guardarWanIp()"></div></div>
     <p class="mut" style="margin:0">// tus datos (configuración, respaldos, reportes) se guardan en <span id="carpeta"></span></p>
   </div>
 </section>
@@ -425,7 +488,7 @@ async function arranque() {
   for (const t of ["> cargando módulos de diagnóstico ... [OK]", "> abriendo canal local seguro ... [OK]", "> leyendo configuración ..."]) {
     linea(t); await new Promise(z => setTimeout(z, 150)); }
   try { await cargarEstado();
-    linea(`> router ${estado.router_ip} · ${estado.configurado ? "llave SSH configurada [OK]" : "sin configurar [!]"}`, estado.configurado ? "" : "warn");
+    linea(`> router ${estado.router_ip}${estado.marca_nombre ? " (" + estado.marca_nombre + ")" : ""} · ${estado.modo === "universal" ? "modo universal [OK]" : estado.configurado ? "llave SSH configurada [OK]" : "sin configurar [!]"}`, estado.configurado ? "" : "warn");
     linea(`> modo ${estado.simulado ? "SIMULADO" : "REAL"} · sistema listo_`);
     log(`sesión iniciada · router ${estado.router_ip} · modo ${estado.simulado ? "simulado" : "real"}`, "ok");
   } catch (e) { linea("> error: " + e.message, "bad"); }
@@ -437,17 +500,34 @@ function ir(v) {
   document.querySelectorAll("nav button[data-v]").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
   if (v === "historial") cargarHistorial();
+  if (v === "router" && estado.modo === "universal" && !ir.equiposCargados) { ir.equiposCargados = true; cargarEquipos(); }
 }
+const UNI = () => estado.modo === "universal";
 setInterval(() => $("#h-reloj").textContent = hora(), 1000);
 
 async function cargarEstado() {
   estado = await post("/api/estado");
-  $("#modo").innerHTML = estado.simulado ? '<span class="pill p-warn">modo simulado</span>' : '<span class="pill p-ok">modo real</span>';
+  document.body.classList.remove("m-none", "m-asus", "m-uni");
+  document.body.classList.add(estado.modo === "universal" ? "m-uni" : estado.modo === "asus" ? "m-asus" : "m-none");
+  $("#op-asus").classList.toggle("on", estado.modo === "asus"); $("#op-universal").classList.toggle("on", estado.modo === "universal");
+  $("#nav-router").textContent = UNI() ? "red_y_equipos" : "router_y_equipos";
+  $("#t-router").textContent = UNI() ? "Red y equipos" : "Router y equipos";
+  $("#c-vel").dataset.t = UNI() ? "VELOCIDAD // DESDE_ESTA_COMPUTADORA" : "VELOCIDAD_REAL // DESDE_EL_ROUTER";
+  $("#vel-txt").textContent = UNI() ? "prueba de velocidad desde esta computadora (por cable es más exacta) · ≈30 s · automática cada noche 3:00 am con la vigilancia activa"
+    : "speedtest de Ookla corriendo en el propio router: mide tu internet sin el WiFi de por medio · ≈30 s · automática cada noche 3:00 am";
+  $("#b-vel").textContent = UNI() ? "medir velocidad" : "medir velocidad real";
+  $("#f-nuevos").checked = !!estado.avisar_nuevos;
+  $("#c-uni-vig").textContent = estado.vigilados ? `// vigilando ${estado.vigilados} equipo${estado.vigilados > 1 ? "s" : ""}` : "// todavía no marcas ningún equipo";
+  if (!estado.modo && !cargarEstado.yaDetectado) { cargarEstado.yaDetectado = true; detectar(false); }
+  else if (estado.modo && !cargarEstado.yaDetectado) { cargarEstado.yaDetectado = true; detectar(true); }
+  $("#modo").innerHTML = (estado.simulado ? '<span class="pill p-warn">modo simulado</span>' : '<span class="pill p-ok">modo real</span>')
+    + (estado.modo ? `<br><span class="pill p-mut">${UNI() ? "universal" : "asus completo"}</span>` : "");
   $("#h-est").textContent = estado.configurado ? "CONECTADO" : "SIN CONFIGURAR"; $("#h-est").className = estado.configurado ? "" : "warn";
   $("#h-ip").textContent = estado.router_ip;
   $("#h-plan").textContent = estado.plan_bajada_mbps ? `${estado.plan_bajada_mbps}/${estado.plan_subida_mbps} Mbps` : "—";
-  $("#aviso-config").innerHTML = estado.configurado ? "" :
-    `<div class="banner">Falta conectar el router. El diagnóstico de esta computadora ya funciona; para optimizar el router sigue los 5 pasos de <a href="#" onclick="ir('config');return false">configuración</a>.</div>`;
+  $("#aviso-config").innerHTML = estado.configurado ? "" : !estado.modo
+    ? `<div class="banner">Elige tu tipo de router en <a href="#" onclick="ir('config');return false">configuración</a> (paso 0). El diagnóstico de esta computadora ya funciona.</div>`
+    : `<div class="banner">Falta conectar el router. El diagnóstico de esta computadora ya funciona; para optimizar el router sigue los 5 pasos de <a href="#" onclick="ir('config');return false">configuración</a>.</div>`;
   $("#f-ip").value = estado.router_ip; $("#f-user").value = estado.ssh_user || "admin"; $("#f-port").value = estado.ssh_port;
   $("#f-down").value = estado.plan_bajada_mbps || ""; $("#f-up").value = estado.plan_subida_mbps || "";
   mostrarLlave(estado.llave_publica);
@@ -498,18 +578,18 @@ async function diagnosticar() {
 
 // ── velocidad real desde el router
 function pintarVelocidad(h) {
-  if (!h || !h.length) { $("#vel").innerHTML = '<div class="vacio">sin mediciones todavía — pulsa MEDIR VELOCIDAD REAL</div>'; return; }
+  if (!h || !h.length) { $("#vel").innerHTML = `<div class="vacio">sin mediciones todavía — pulsa ${UNI() ? "MEDIR VELOCIDAD" : "MEDIR VELOCIDAD REAL"}</div>`; return; }
   const u = h[h.length - 1], pb = estado.plan_bajada_mbps || 1000, ps = estado.plan_subida_mbps || 1000;
   const fila = (k, v, plan) => `<div class="barra">${k.padEnd(7, "\u00a0")} ${barra(v / plan * 100, 30)} <b class="ok">${fmt(v)}</b> Mbps <span class="mut">(${fmt(v / plan * 100)}% del plan)</span></div>`;
   $("#vel").innerHTML = fila("BAJADA", u.bajada_mbps, pb) + fila("SUBIDA", u.subida_mbps, ps)
-    + `<div class="mut" style="margin-top:6px">ping ${u.ping_ms} ms · jitter ${u.jitter_ms} ms · pérdida ${u.perdida_pct ?? 0}% · ${esc(u.servidor)} · ${esc(u.fecha.replace("T", " "))}</div>`
+    + `<div class="mut" style="margin-top:6px">ping ${u.ping_ms ?? "—"} ms${u.jitter_ms != null ? ` · jitter ${u.jitter_ms} ms` : ""}${u.perdida_pct != null ? ` · pérdida ${u.perdida_pct}%` : ""}${u.bufferbloat_ms != null ? ` · latencia bajo carga +${u.bufferbloat_ms} ms` : ""} · ${esc(u.servidor)} · ${esc(u.fecha.replace("T", " "))}</div>`
     + (h.length > 1 ? `<table style="margin-top:12px"><tr><th>fecha</th><th>tipo</th><th>bajada</th><th>subida</th><th>ping</th></tr>${[...h].reverse().slice(0, 7).map(x =>
-      `<tr><td>${esc(x.fecha.replace("T", " ").slice(0, 16))}</td><td>${x.origen === "nocturna" ? "nocturna" : "manual"}</td><td>${fmt(x.bajada_mbps)} Mbps</td><td>${fmt(x.subida_mbps)} Mbps</td><td>${x.ping_ms} ms</td></tr>`).join("")}</table>` : "");
+      `<tr><td>${esc(x.fecha.replace("T", " ").slice(0, 16))}</td><td>${x.origen === "nocturna" ? "nocturna" : "manual"}</td><td>${fmt(x.bajada_mbps)} Mbps</td><td>${fmt(x.subida_mbps)} Mbps</td><td>${x.ping_ms ?? "—"} ms</td></tr>`).join("")}</table>` : "");
 }
 async function velocidadRouter() {
   await ocupado($("#b-vel"), async () => {
-    log("speedtest desde el router (~30 s)…");
-    const r = await post("/api/velocidad_router");
+    log(UNI() ? "prueba de velocidad desde esta computadora (~30 s)…" : "speedtest desde el router (~30 s)…");
+    const r = await post(UNI() ? "/api/velocidad_equipo" : "/api/velocidad_router");
     pintarVelocidad(r.historial);
     toast(`velocidad real: ↓${fmt(r.resultado.bajada_mbps)} ↑${fmt(r.resultado.subida_mbps)} Mbps · ping ${r.resultado.ping_ms} ms`, "ok");
   });
@@ -668,11 +748,13 @@ function deshacer(btn) {
     }]]);
 }
 
-function mostrarLlave(k) { $("#c-llave").style.display = k ? "" : "none"; $("#l-llave").textContent = k; $("#l-url").textContent = "http://" + ($("#f-ip").value || "192.168.50.1"); }
+function mostrarLlave(k) { if (UNI()) return; _mostrarLlave(k); }
+function _mostrarLlave(k) { $("#c-llave").style.display = k ? "" : "none"; $("#l-llave").textContent = k; $("#l-url").textContent = "http://" + ($("#f-ip").value || "192.168.50.1"); }
 async function guardarConfig() {
   try {
     const r = await post("/api/config", {router_ip: $("#f-ip").value, ssh_user: $("#f-user").value, ssh_port: $("#f-port").value,
       plan_bajada_mbps: $("#f-down").value, plan_subida_mbps: $("#f-up").value});
+    if (UNI()) { toast("guardado", "ok"); await cargarEstado(); return; }
     mostrarLlave(r.llave_publica); toast("guardado · llave creada y copiada: sigue el paso 2", "ok"); await cargarEstado();
     $("#c-llave").scrollIntoView({behavior: "smooth", block: "center"});
   } catch (e) { toast(e.message, "bad"); }
@@ -705,7 +787,10 @@ function pintarSalud(s) {
   if (!s || !s.fecha) { $("#salud").innerHTML = '<div class="vacio">sin revisiones todavía</div>'; return; }
   const p = s.problemas || [];
   $("#salud").innerHTML = `<div class="fila">
-      <span class="pill ${s.internet === "ok" ? "p-ok" : "p-bad"}">internet ${s.internet === "ok" ? "ok" : "falla"}</span>
+      ${s.internet ? `<span class="pill ${s.internet === "ok" ? "p-ok" : "p-bad"}">internet ${s.internet === "ok" ? "ok" : "falla"}</span>` : ""}
+      ${s.router ? `<span class="pill ${s.router === "ok" ? "p-ok" : "p-bad"}">router ${s.router === "ok" ? "ok" : "falla"}</span>` : ""}
+      ${s.ping_ms != null ? `<span class="pill p-mut">ping ${fmt(s.ping_ms)} ms</span>` : ""}
+      ${s.vigilados ? `<span class="pill p-mut">vigilados ${esc(s.vigilados)}</span>` : ""}
       ${s.nodos ? `<span class="pill p-mut">nodos ${esc(s.nodos)}</span>` : ""}
       ${s.reservas ? `<span class="pill p-mut">ip fija ${esc(s.reservas)}</span>` : ""}
       ${s.equipos != null ? `<span class="pill p-mut">${s.equipos} equipos</span>` : ""}
@@ -713,6 +798,115 @@ function pintarSalud(s) {
       <span class="mut">${esc((s.fecha || "").replace("T", " "))}</span></div>`
     + (p.length ? p.map(x => `<div class="nota" style="border-color:var(--warn)">${esc(x)}</div>`).join("") : '<div class="ok" style="margin-top:8px">[OK] todo en orden</div>');
 }
+// ── modo universal
+async function guardarNuevos() { try { await post("/api/config", {avisar_nuevos: $("#f-nuevos").checked}); toast("guardado", "ok"); } catch (e) { toast(e.message, "bad"); } }
+async function elegirModo(m) {
+  try {
+    const r = await post("/api/modo", {modo: m}); pintarRouterUni(r.router);
+    log(`modo ${m === "universal" ? "universal" : "ASUS completo"} elegido`, "ok"); await cargarEstado();
+    if (m === "universal" && r.router.marca === "asus") toast("tu router es ASUS: el modo completo te da más (puedes cambiarlo cuando quieras)", "warn");
+    else if (m === "asus" && r.router.marca && r.router.marca !== "asus") toast(`tu router parece ${r.router.nombre}: el modo ASUS solo funciona con routers ASUS`, "warn");
+    else toast(m === "universal" ? "listo: guarda tu plan (paso 1) y marca los equipos a vigilar (paso 3)" : "sigue el paso 1", "ok");
+  } catch (e) { toast(e.message, "bad"); }
+}
+async function detectar(guardar=true) {
+  try {
+    const r = await post("/api/detectar", {ip: $("#f-ip").value || estado.router_ip, guardar});
+    pintarRouterUni(r);
+    if (guardar) { estado.marca = r.marca; estado.marca_nombre = r.marca ? r.nombre : ""; }
+  } catch (e) { $("#det-txt").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+}
+function pintarRouterUni(r) {
+  const nom = r.marca ? `${r.nombre}${r.modelo ? " " + r.modelo : ""}` : "marca no reconocida";
+  const tipo = {proveedor: "módem de tu proveedor de internet", router: "router", app: "sistema que se configura desde una app", desconocido: "—"}[r.tipo] || "";
+  const sug = r.marca === "asus" ? `<span class="ok">→ te recomendamos el modo ASUS completo</span>` : r.marca ? `<span class="ok">→ te recomendamos el modo universal</span>` : `<span class="mut">→ si no es ASUS, usa el modo universal</span>`;
+  $("#det-txt").innerHTML = `> en <b>${esc(r.ip)}</b> encontré: <b class="ok">${esc(nom)}</b> <span class="mut">(${esc(tipo)})</span> ${sug}`;
+  const html = `<p style="margin-top:0">> <b class="ok">${esc(nom)}</b> en <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.ip)}</a> · <span class="mut">${esc(tipo)}</span>${r.titulo ? ` · <span class="mut">“${esc(r.titulo)}”</span>` : ""}</p>`
+    + (r.nota ? `<div class="nota">${esc(r.nota)}</div>` : "")
+    + `<p class="mut" style="margin-bottom:0">// para cambiar algo, entra con el usuario y contraseña de la etiqueta del equipo (o los que tú pusiste). SPIDERNET no los necesita.${r.tipo === "proveedor" ? " En módems de proveedor algunos menús pueden estar bloqueados: si no encuentras una opción, llama a tu proveedor." : ""}</p>`;
+  $("#c-uni-router").className = ""; $("#c-uni-router").innerHTML = html;
+  $("#u-router").className = ""; $("#u-router").innerHTML = html;
+}
+async function cargarEquipos() {
+  await ocupado($("#b-equipos"), async () => {
+    log("buscando equipos en tu red (≈8 s)…");
+    const r = await post("/api/equipos"); pintarEquipos(r.equipos);
+    log(`${r.equipos.filter(x => !x.ausente).length} equipos encontrados${r.nuevos ? ` · ${r.nuevos} nuevos` : ""}`, "ok");
+  });
+}
+let equiposActuales = [];
+function pintarEquipos(lista) {
+  equiposActuales = lista;
+  const vig = lista.filter(x => x.vigilar).length;
+  $("#c-uni-vig").textContent = vig ? `// vigilando ${vig} equipo${vig > 1 ? "s" : ""}` : "// todavía no marcas ningún equipo";
+  if (!lista.length) { $("#u-equipos").className = "vacio"; $("#u-equipos").textContent = "no encontré equipos (¿esta computadora está conectada a tu red?)"; return; }
+  $("#u-equipos").className = "";
+  $("#u-equipos").innerHTML = `<p class="mut" style="margin-top:0">${lista.filter(x => !x.ausente).length} equipos conectados ahora · los celulares en reposo a veces no aparecen</p>
+    <table><tr><th>equipo</th><th>ip</th><th>mac</th><th>visto desde</th><th></th></tr>${lista.map((x, i) => {
+      const etiq = x.es_router ? '<span class="pill" style="color:var(--cy)">router</span> ' : x.es_este ? '<span class="pill p-mut">esta computadora</span> ' : "";
+      const nuevo = x.nuevo ? ' <span class="pill p-warn">nuevo</span>' : "";
+      const aus = (x.ausente ? ' <span class="pill p-bad">desconectado</span>' : "") + (x.repetidor ? ' <span class="pill p-mut" title="la misma MAC aparece en varias IPs: está detrás de un repetidor o puente">vía repetidor</span>' : "");
+      const nom = x.nombre ? esc(x.nombre) : `<span class="mut">${x.privada ? "celular/computadora (MAC privada)" : "sin nombre"}</span>`;
+      return `<tr><td>${etiq}${nom}${nuevo}${aus}<button class="ed" title="ponerle nombre" onclick="renombrar(${i})">✎</button></td><td>${esc(x.ip)}</td><td class="mut">${esc(x.mac)}</td>
+        <td class="mut">${esc((x.primera || "").replace("T", " ").slice(0, 16))}</td>
+        <td>${x.es_router || x.es_este ? "" : `<a href="#" title="${x.vigilar ? "dejar de vigilar" : "vigilar 24/7: avisar si se desconecta"}" style="text-decoration:none;opacity:${x.vigilar ? 1 : .3}" onclick="vigilar(${i});return false">👁</a>`}</td></tr>`; }).join("")}</table>`;
+}
+async function vigilar(i) {
+  const x = equiposActuales[i]; x.vigilar = !x.vigilar;
+  try { await post("/api/equipo", {clave: x.clave, vigilar: x.vigilar}); pintarEquipos(equiposActuales);
+    toast(x.vigilar ? `vigilaré ${x.nombre || x.ip}: aviso si se desconecta` : `dejé de vigilar ${x.nombre || x.ip}`, "ok"); }
+  catch (e) { toast(e.message, "bad"); }
+}
+async function renombrar(i) {
+  const x = equiposActuales[i]; const n = prompt(`Nombre para ${x.ip} (${x.mac}):`, x.alias || x.nombre || ""); if (n === null) return;
+  try { await post("/api/equipo", {clave: x.clave, alias: n}); x.alias = n.trim(); x.nombre = x.alias || x.host; pintarEquipos(equiposActuales); toast("nombre guardado", "ok"); }
+  catch (e) { toast(e.message, "bad"); }
+}
+async function escanearWifi() {
+  await ocupado($("#b-wifi"), async () => {
+    log("escaneando redes WiFi vecinas…");
+    const r = await post("/api/wifi_vecinos"), a = r.analisis; cargarConsejos.escaneado = true;
+    if (!r.redes.length) { $("#u-wifi").innerHTML = `<div class="nota">${esc(r.aviso || "no se vieron redes")}</div>`; return; }
+    const max24 = Math.max(...Object.values(a.puntaje_24), 1), max5 = Math.max(...Object.values(a.puntaje_5), 1);
+    const mi = r.mi_wifi || {};
+    $("#u-wifi").innerHTML = `<p style="margin-top:0">> ${a.total} redes vecinas · 2.4 GHz: <b>${a.en_24}</b> · 5 GHz: <b>${a.en_5}</b>${a.en_6 ? ` · 6 GHz: <b>${a.en_6}</b>` : ""}${mi.canal ? ` · tú estás en el canal <b class="ok">${mi.canal}</b> (${esc(mi.banda)})` : ""}${a.abiertas ? ` · <span class="warn">${a.abiertas} sin contraseña</span>` : ""}</p>
+      <div class="fila" style="align-items:flex-start;gap:40px">
+      <div><div class="mut" style="margin-bottom:4px">2.4 GHz · interferencia por canal</div>${Object.entries(a.puntaje_24).map(([c, p]) => `<div class="barra ${+c === a.mejor_24 ? "ok" : "mut"}">canal ${String(c).padStart(2, "\u00a0")} ${barra(p / max24 * 100, 16)} ${p}${+c === a.mejor_24 ? " ← mejor" : ""}</div>`).join("")}</div>
+      <div><div class="mut" style="margin-bottom:4px">5 GHz · interferencia por grupo</div>${Object.entries(a.puntaje_5).map(([g, p]) => `<div class="barra ${g === a.mejor_5 ? "ok" : "mut"}">${g.padEnd(13, "\u00a0")} ${barra(p / max5 * 100, 16)} ${p}${g === a.mejor_5 ? " ← mejor" : ""}</div>`).join("")}</div></div>
+      ${a.nombres_ocultos ? '<p class="mut" style="margin-bottom:0">// macOS oculta los nombres de las redes vecinas: el conteo puede incluir tus propias redes (otra banda o nodos).</p>' : ""}
+      <p class="mut" style="margin-bottom:0">// los consejos (pestaña optimizar) ya toman en cuenta este escaneo.</p>`;
+    toast(`escaneo listo: mejor canal 2.4 GHz → ${a.mejor_24} · 5 GHz → ${a.mejor_5}`, "ok");
+  });
+}
+let consejosActuales = [], filtroConsejo = "todos";
+async function cargarConsejos() {
+  await ocupado($("#b-consejos"), async () => {
+    log("analizando tu red…");
+    if (!equiposActuales.length) { log("buscando equipos…"); try { const e = await post("/api/equipos"); pintarEquipos(e.equipos); } catch (_) {} }
+    if (!cargarConsejos.escaneado) { log("escaneando redes vecinas (≈15 s)…"); try { await post("/api/wifi_vecinos"); cargarConsejos.escaneado = true; } catch (_) {} }
+    const r = await post("/api/consejos"); consejosActuales = r.consejos;
+    const avisos = (r.hay_diagnostico ? "" : `<div class="banner">Ejecuta primero un diagnóstico (inicio) para recibir consejos de velocidad, latencia, WiFi y DNS.</div>`)
+      + (r.hay_escaneo ? "" : `<div class="banner">Escanea las redes vecinas (red_y_equipos) para recibir el consejo de canal.</div>`);
+    $("#u-consejos").dataset.avisos = avisos;
+    $("#c-notas").style.display = r.notas.length ? "" : "none";
+    $("#notas").innerHTML = r.notas.map(n => `<div class="nota">${esc(n)}</div>`).join("");
+    pintarConsejos();
+    const alta = r.consejos.filter(x => x.prioridad === "alta").length;
+    log(`${r.consejos.length} consejos · ${alta} importantes`, "ok");
+  });
+}
+function pintarConsejos() {
+  const cats = ["todos", ...new Set(consejosActuales.map(x => x.cat))];
+  $("#u-filtros").innerHTML = cats.map(c => `<button class="${c === filtroConsejo ? "on" : ""}" onclick="filtroConsejo='${c}';pintarConsejos()">${c}</button>`).join("");
+  const lista = consejosActuales.filter(x => filtroConsejo === "todos" || x.cat === filtroConsejo);
+  const cls = {alta: "p-bad", media: "p-warn", baja: "p-mut"};
+  $("#u-consejos").className = "";
+  $("#u-consejos").innerHTML = ($("#u-consejos").dataset.avisos || "") + (lista.length ? lista.map(x => `
+    <div class="consejo"><div class="t">${esc(x.titulo)} <span class="pill ${cls[x.prioridad]}">${x.prioridad === "alta" ? "importante" : x.prioridad === "media" ? "recomendado" : "opcional"}</span> <span class="pill p-mut">${esc(x.cat)}</span></div>
+      <div class="p">${esc(x.porque)}</div>${x.pasos.length ? `<ol>${x.pasos.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}</div>`).join("")
+    : '<div class="vacio ok">sin consejos en esta categoría [OK]</div>');
+}
+
 function copiar() { navigator.clipboard.writeText($("#l-llave").textContent); toast("llave copiada", "ok"); }
 function abrirRouter() { window.open("http://" + $("#f-ip").value, "_blank"); }
 async function salir() { if (!confirm("¿Cerrar el panel?")) return; await post("/api/salir").catch(() => {}); document.body.innerHTML = '<main><p class="prompt">$ exit</p><h2>sesión terminada</h2><p class="sub">ábrelo de nuevo desde el ícono del escritorio</p></main>'; }

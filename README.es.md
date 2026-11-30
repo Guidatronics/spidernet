@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">SPIDERNET</h1>
-<p align="center"><b>Optimizador y vigía para redes de casa ASUS AiMesh</b><br>
+<p align="center"><b>Optimizador y vigía para redes de casa — cualquier router, con modo de ajuste automático para ASUS AiMesh</b><br>
 by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automation</p>
 
 <p align="center">
@@ -16,22 +16,38 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
 
 <p align="center"><img src="docs/panel.jpg" width="820" alt="panel de SPIDERNET"></p>
 
-SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora** y:
+SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**. Tiene dos modos:
 
-- 🩺 **Diagnostica** tu conexión: velocidad, latencia **bajo carga** (bufferbloat), banda y señal WiFi, y el DNS más rápido para ti.
-- 📡 **Mide la velocidad real desde el propio router** (speedtest de Ookla que traen muchos firmwares ASUS), sin el WiFi de por medio.
+### 🌐 Modo universal: cualquier router o módem
+Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET nunca entra a tu router: mide todo desde tu computadora y te dice, paso a paso **para la marca de tu router**, qué cambiar.
+
+- 🩺 **Diagnostica** tu conexión: velocidad contra tu plan, latencia **bajo carga** (bufferbloat), banda, señal y enlace WiFi, pérdida de paquetes, jitter y el DNS más rápido para ti.
+- 🔎 **Detecta la marca y modelo de tu router** por su página de inicio de sesión.
+- 📋 **Lista todos los equipos de tu red**, te deja ponerles nombre y avisa cuando **se conecta uno desconocido** (detección de intrusos).
+- 📶 **Escanea el WiFi de tus vecinos** y encuentra el canal de 2.4 GHz y el grupo de 5 GHz con menos interferencia.
+- 💡 **Consejos priorizados** con la ruta del menú para tu marca (dónde está el QoS, el canal, el DNS, el DMZ, el WPS…).
+- 🔔 **Vigilancia 24/7** desde la computadora: router, internet y DNS funcionando, y los equipos que marques (cámaras, enchufes, consola) siguen conectados.
+
+<p align="center"><img src="docs/consejos.jpg" width="820" alt="Consejos priorizados para tu marca de router"></p>
+
+### ⚡ Modo ASUS: ajuste automático completo
+Todo lo anterior y además SPIDERNET **se conecta a tu router ASUS por SSH**:
+
 - 🛠️ **Recomienda ajustes del router** y los aplica **solo cuando apruebas cada uno**, siempre con respaldo completo y botón de deshacer.
-- 🕸️ **Ve toda tu malla AiMesh**: cada equipo, a qué nodo está conectado, su banda y su señal.
-- 🔔 **Vigila tu red 24/7** (cada 10 min): internet, nodos, el enlace entre nodos y tus cámaras/enchufes con IP fija. Avisa por **Telegram** y/o notificaciones de la computadora, mide la velocidad cada noche y manda un **reporte semanal**.
+- 📡 **Mide la velocidad real desde el propio router** (speedtest de Ookla que traen muchos firmwares ASUS), sin el WiFi de por medio.
+- 🕸️ **Ve toda tu malla AiMesh**: cada equipo, a qué nodo está conectado, su banda y su señal, y vigila el enlace entre nodos.
 
-<p align="center"><img src="docs/equipos.jpg" width="820" alt="Equipos de toda la malla"></p>
+En ambos modos avisa por **Telegram** y/o notificaciones de la computadora, mide la velocidad cada noche y manda un **reporte semanal**.
+
+<p align="center"><img src="docs/red.jpg" width="820" alt="Modo universal: equipos de tu red"></p>
+<p align="center"><img src="docs/equipos.jpg" width="820" alt="Modo ASUS: equipos de toda la malla"></p>
 
 ## ✅ Requisitos
 
 | | |
 |---|---|
 | Computadora | **macOS 11+** o **Windows 10/11** |
-| Router | **ASUS** con firmware oficial (Asuswrt 3.0.0.4 / 3.0.0.6) o **Asuswrt-Merlin**, con SSH. Compatible con nodos AiMesh. Funciona mejor en modelos con chip Broadcom (RT-AX, GT-AX, ZenWiFi XT/ET…) |
+| Router | **Modo universal:** cualquier router o módem. **Modo ASUS:** ASUS con firmware oficial (Asuswrt 3.0.0.4 / 3.0.0.6) o **Asuswrt-Merlin**, con SSH; compatible con nodos AiMesh; funciona mejor en modelos con chip Broadcom (RT-AX, GT-AX, ZenWiFi XT/ET…) |
 | Python | 3.9 o más nuevo (el instalador te ayuda a conseguirlo). Sin paquetes extra |
 
 ## 🚀 Instalación (3 pasos)
@@ -40,18 +56,16 @@ SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora** y
 2. Doble clic al instalador:
    - **macOS:** `instalar_mac.command` (si macOS lo bloquea: clic derecho → Abrir → Abrir)
    - **Windows:** `instalar_windows.bat` (si aparece SmartScreen: Más información → Ejecutar de todas formas)
-3. Se abre el panel en tu navegador. Sigue los **5 pasos de configuración** (≈3 minutos):
-   1. Tus datos: usuario del router (no la contraseña) y la velocidad de tu plan.
-   2. Activa SSH en el router (*Administración → Sistema*: SSH **Solo LAN**, inicio con contraseña **No**) y pega la llave que creó SPIDERNET.
-   3. Prueba la conexión: detecta tu malla automáticamente.
-   4. *(Opcional)* Avisos por Telegram: crea un bot con @BotFather, pega el token y pulsa *vincular*.
-   5. *(Opcional)* Activa la vigilancia 24/7.
+3. Se abre el panel en tu navegador y detecta tu router. Elige tu modo (paso 0):
+   - **Cualquier router (universal):** escribe la velocidad de tu plan y marca con 👁 los equipos que quieras vigilar. ≈1 minuto.
+   - **ASUS (completo):** escribe el usuario del router (no la contraseña) y tu plan, activa SSH en el router (*Administración → Sistema*: SSH **Solo LAN**, inicio con contraseña **No**), pega la llave que creó SPIDERNET y prueba la conexión: detecta tu malla automáticamente. ≈3 minutos.
+   - Después, en ambos: *(opcional)* avisos por Telegram (crea un bot con @BotFather, pega el token y pulsa *vincular*) y *(opcional)* la vigilancia 24/7.
 
-Se crea el acceso **SPIDERNET** en tu escritorio. ¿Quieres verlo antes de conectar nada? Ejecuta `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) para usar un **router simulado**.
+Se crea el acceso **SPIDERNET** en tu escritorio. ¿Quieres verlo antes de conectar nada? Ejecuta `python3 spidernet.py --simulado` (Windows: `py spidernet.py --simulado`) para usar **datos de prueba** (elige cualquiera de los dos modos en Configuración).
 
 ## 🛡️ Seguridad ante todo
 
-SPIDERNET cambia la configuración del equipo del que depende toda tu casa, así que es conservador por diseño:
+En modo universal SPIDERNET solo lee (el WiFi de tu computadora, la tabla ARP y el título de la página del router) y nunca cambia nada. En modo ASUS cambia la configuración del equipo del que depende toda tu casa, así que es conservador por diseño:
 
 - **No aplica nada sin tu confirmación**, y cada recomendación explica el *porqué* y su *riesgo*.
 - **Respaldo completo** de la configuración del router antes de cada cambio y **deshacer con un clic** (pestaña Historial).
@@ -61,7 +75,7 @@ SPIDERNET cambia la configuración del equipo del que depende toda tu casa, así
 - El panel solo escucha en `127.0.0.1` y usa un token por sesión: ninguna página web puede mandarle órdenes.
 - Tus datos (configuración, respaldos, reportes) viven en `~/.spidernet` en tu computadora: nunca en esta carpeta ni se suben a ningún lado. Telegram es opcional y solo recibe el texto de los avisos.
 
-## 🔧 Qué puede ajustar
+## 🔧 Qué puede ajustar (modo ASUS)
 
 20 MHz en 2.4 GHz · canal fijo de 2.4 GHz con menos vecinos (escanea ignorando tus propias redes) · 160 MHz en 5 GHz · beamforming · OFDMA · WMM · asistente de roaming (cuidando cámaras lejanas) · WPA2/WPA3 mixto · desactivar WPS · aceleración NAT por hardware · reinicio semanal programado · QoS adaptativo al tamaño de tu plan (solo si detecta bufferbloat) · DNS más rápido (solo si es claramente más rápido que el de tu proveedor). El enlace entre nodos de la malla nunca se toca.
 
@@ -69,17 +83,19 @@ Y consejos que no puede aplicar por ti: doble NAT (y cómo resolverlo con el DMZ
 
 ## ❓ Preguntas frecuentes
 
-- **¿Funciona con otras marcas?** Todavía no: usa el `nvram` de ASUS por SSH.
+- **¿Funciona con otras marcas?** Sí, en modo universal (diagnóstico, equipos, escaneo WiFi, consejos y vigilancia 24/7). El ajuste automático necesita ASUS (usa su `nvram` por SSH); OpenWrt es lo siguiente.
+- **¿Por qué faltan equipos en la lista?** Los celulares en reposo a veces no responden; los equipos detrás de un repetidor pueden compartir una MAC (aparecen como *vía repetidor*). En redes más grandes que /24 el escaneo es parcial.
+- **Windows 11 pide Ubicación para escanear el WiFi.** Es una regla de Windows para cualquier escáner WiFi: Configuración → Privacidad → Ubicación → activar.
 - **¿Tiene que quedarse abierto?** No. La vigilancia 24/7 corre sola (launchd en macOS, Programador de tareas en Windows). La computadora debe estar encendida.
 - **Desinstalar:** ejecuta `desinstalar_mac.command` / `desinstalar_windows.bat`. Tus datos se quedan en `~/.spidernet` (bórralos si quieres). Después puedes desactivar SSH en el router.
 
 ## 🗺️ Próximamente
 
-Interfaz en inglés · Linux · otras marcas (OpenWrt) · gráficas del historial de velocidad · tráfico por equipo.
+Interfaz en inglés · Linux · ajuste automático para OpenWrt · gráficas del historial de velocidad · tráfico por equipo.
 
 ## 🤝 Contribuir
 
-Issues y pull requests son bienvenidos, sobre todo pruebas con otros modelos ASUS y configuraciones de Windows. Nunca pegues en un issue tus archivos de `~/.spidernet` ni respaldos del router: contienen las contraseñas de tu WiFi.
+Issues y pull requests son bienvenidos, sobre todo pruebas con otros modelos ASUS, módems de proveedor (para que la guía por marca tenga rutas de menú más exactas) y configuraciones de Windows. Nunca pegues en un issue tus archivos de `~/.spidernet` ni respaldos del router: contienen las contraseñas de tu WiFi.
 
 ## 📜 Licencia
 

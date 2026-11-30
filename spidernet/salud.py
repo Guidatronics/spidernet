@@ -1,10 +1,13 @@
 """
 Revisión automática de la red (cada 10 min, con launchd en macOS o el Programador de tareas en Windows).
 
-Revisa internet, el enlace entre nodos AiMesh, que los nodos respondan, la IP del router (si usas
-DMZ) y que sigan conectados los equipos con IP fija (cámaras, enchufes…). Avisa una vez por
-problema y cuando se resuelve (Telegram y/o notificación del sistema). Cada noche mide la
-velocidad real desde el router y los lunes manda un reporte semanal.
+Modo ASUS: revisa internet, el enlace entre nodos AiMesh, que los nodos respondan, la IP del router
+(si usas DMZ) y que sigan conectados los equipos con IP fija (cámaras, enchufes…).
+Modo universal (cualquier router): revisa desde esta computadora el router, internet y el DNS, los
+equipos que marcaste para vigilar y, si quieres, avisa cuando se conecta un equipo nuevo.
+
+Avisa una vez por problema y cuando se resuelve (Telegram y/o notificación del sistema). Cada noche
+mide la velocidad (desde el router ASUS o desde esta computadora) y los lunes manda un reporte semanal.
 """
 from __future__ import annotations
 
@@ -14,7 +17,7 @@ import sys
 import time
 from datetime import datetime
 
-from . import datos, plataforma
+from . import datos, plataforma, universal
 from .router import Router, ancho, nodos_mesh, speedtest_router, VELOCIDAD
 
 ESTADO = datos.REPORTES / "salud_estado.json"
@@ -91,14 +94,17 @@ def reporte_semanal(cfg):
     pct = lambda v, plan: f" ({v / plan * 100:.0f}% del plan)" if plan else ""
     lineas = [f"📊 Reporte semanal ({datetime.fromtimestamp(desde):%d/%m} – {datetime.now():%d/%m})"]
     if vel:
-        b = [v["bajada_mbps"] for v in vel]; s = [v["subida_mbps"] for v in vel]; p = [v["ping_ms"] for v in vel]
+        b = [v["bajada_mbps"] for v in vel]; s = [v["subida_mbps"] for v in vel]; p = [v["ping_ms"] or 0 for v in vel]
         mb, ms = sum(b) / len(b), sum(s) / len(s)
-        lineas += [f"• Velocidad real (router, {len(vel)} mediciones):",
+        lineas += [f"• Velocidad ({'router' if datos.modo(cfg) == 'asus' else 'esta computadora'}, {len(vel)} mediciones):",
                    f"   ↓ promedio {mb:.0f} Mbps{pct(mb, pb)} · mínima {min(b):.0f}",
                    f"   ↑ promedio {ms:.0f} Mbps{pct(ms, ps)} · mínima {min(s):.0f}",
                    f"   ping promedio {sum(p) / len(p):.1f} ms · peor {max(p):.1f} ms"]
-        if pb and min(b) < pb * 0.5:
+        fiables = b if datos.modo(cfg) == "asus" else [v["bajada_mbps"] for v in vel if "cable" in (v.get("servidor") or "")]
+        if pb and fiables and min(fiables) < pb * 0.5:
             lineas.append("   ⚠️ Hubo noches con menos de la mitad de tu plan: si se repite, repórtalo a tu proveedor.")
+        elif datos.modo(cfg) != "asus" and len(fiables) < len(b):
+            lineas.append("   (medido por WiFi: tu internet real puede ser mayor; por cable la medición es exacta)")
     else:
         lineas.append("• Sin mediciones de velocidad esta semana.")
     if inc:
@@ -109,11 +115,120 @@ def reporte_semanal(cfg):
     return "\n".join(lineas)
 
 
+def velocidad_equipo(origen="manual"):
+    """Prueba de velocidad desde ESTA computadora (modo universal), guardada junto a las del router."""
+    q = plataforma.prueba_velocidad()
+    if not q.get("bajada_mbps"):
+        raise RuntimeError("No pude medir la velocidad (¿sin internet?).")
+    w = plataforma.info_wifi()
+    r = {"fecha": datetime.now().isoformat(timespec="seconds"), "origen": origen,
+         "bajada_mbps": q["bajada_mbps"], "subida_mbps": q["subida_mbps"], "ping_ms": q.get("rtt_base_ms"),
+         "jitter_ms": None, "perdida_pct": None, "bufferbloat_ms": q.get("bufferbloat_ms"),
+         "servidor": f"{q.get('metodo', '')} · esta computadora por {('WiFi ' + w['banda']) if w.get('banda') else 'cable'}"}
+    datos.agregar_linea(VELOCIDAD, r)
+    return r
+
+
+def _avisar_cambios(cfg, abiertos, problemas, prueba):
+    for k, txt in problemas.items():
+        if k not in abiertos:
+            avisar(cfg, "⚠️ " + txt, prueba)
+            registrar_incidente(txt, prueba)
+    for k, txt in abiertos.items():
+        if k not in problemas:
+            avisar(cfg, "✅ Resuelto: " + txt, prueba)
+
+
+def _semanal(cfg, estado, ahora, prueba, forzar):
+    semana = f"{ahora.isocalendar()[0]}-S{ahora.isocalendar()[1]}"
+    if (ahora.weekday() == 0 and ahora.hour >= 8 or forzar) and estado.get("semanal") != semana:
+        avisar(cfg, reporte_semanal(cfg), prueba)
+        if not prueba:
+            estado["semanal"] = semana
+
+
+def revisar_universal(cfg, estado, prueba=False, forzar_nocturna=False, forzar_semanal=False):
+    """Cualquier router: todo se mide desde esta computadora (sin entrar al router)."""
+    abiertos, faltas = estado.get("abiertos", {}), estado.get("faltas", {})
+    ahora = datetime.now()
+    gw = plataforma.puerta_de_enlace()
+    en_casa = bool(gw) and gw == cfg["router_ip"]
+    resumen = {"fecha": ahora.isoformat(timespec="seconds"), "modo": "universal", "en_casa": en_casa, "problemas": [], "arreglos": []}
+    if not en_casa:                     # laptop fuera de casa o sin red: no hay nada que vigilar
+        resumen["problemas"] = ["Esta computadora no está en tu red de casa: la vigilancia espera a que vuelvas."]
+        SALUD.write_text(json.dumps(resumen, indent=1, ensure_ascii=False), encoding="utf-8")
+        return resumen
+    problemas = {}
+    router_ok = plataforma.ping(gw) or plataforma.latencia_router(gw, n=2).get("perdida", 100) < 100
+    inet = plataforma.latencia("1.1.1.1", 443, n=4, pausa=0.2)
+    if inet.get("perdida", 100) == 100:
+        inet = plataforma.latencia("8.8.8.8", 443, n=3, pausa=0.2)
+    net_ok = inet.get("perdida", 100) < 100
+    dns_ok = plataforma.consulta_dns(gw, "google.com") is not None or plataforma.consulta_dns("1.1.1.1", "google.com") is not None
+    if not router_ok:
+        problemas["router"] = f"El router ({gw}) no responde."
+    elif not net_ok:
+        problemas["internet"] = "Sin internet: el router responde pero no hay salida (revisa el módem o llama a tu proveedor)."
+    elif not dns_ok:
+        problemas["dns"] = "Hay internet pero el DNS no responde: las páginas no cargan. Reinicia el router/módem."
+    elif inet.get("perdida", 0) >= 50:
+        problemas["perdida"] = f"Internet inestable: {inet['perdida']}% de pérdida de paquetes."
+
+    equipos, nuevos = universal.descubrir(cfg)
+    presentes = {e["clave"] for e in equipos if not e.get("ausente")}
+    vig = universal.vigilados()
+    ignorar = {m.lower() for m in cfg.get("ignorar", [])}
+    ok_vig = 0
+    for mac, e in vig.items():                 # mac = clave del equipo (MAC, o MAC@IP detrás de repetidor)
+        if mac.split("@")[0] in ignorar:
+            continue
+        vivo = mac in presentes or (e.get("ip") and plataforma.ping(e["ip"]))
+        if vivo:
+            ok_vig += 1
+            faltas.pop(mac, None)
+        else:
+            faltas[mac] = faltas.get(mac, 0) + 1
+            if faltas[mac] >= 2 and router_ok:
+                problemas[f"equipo-{mac}"] = f"{e.get('alias') or e.get('host') or mac}{' (' + e['ip'] + ')' if e.get('ip') else ''} no está conectado."
+    if nuevos and cfg.get("avisar_nuevos"):
+        por_clave = {e["clave"]: e for e in equipos}
+        lista = "\n".join(f"• {por_clave[k]['nombre'] or 'sin nombre'} · {por_clave[k]['ip']} · {por_clave[k]['mac']}" for k in nuevos[:8])
+        avisar(cfg, f"🆕 Se conectó{'n' if len(nuevos) > 1 else ''} {len(nuevos)} equipo{'s' if len(nuevos) > 1 else ''} nuevo{'s' if len(nuevos) > 1 else ''} a tu red:\n{lista}\n"
+                    "Si no lo reconoces, cambia la contraseña del WiFi.", prueba)
+
+    if net_ok and (ahora.hour == 3 or forzar_nocturna) and estado.get("nocturna") != ahora.date().isoformat():
+        try:
+            v = velocidad_equipo("prueba" if prueba else "nocturna")
+            estado["nocturna"] = ahora.date().isoformat()
+            plan = cfg.get("plan_bajada_mbps") or 0
+            if plan and v["bajada_mbps"] < plan * 0.4 and "cable" in v["servidor"]:
+                problemas["velocidad"] = (f"La medición nocturna dio {v['bajada_mbps']:.0f}/{v['subida_mbps']:.0f} Mbps "
+                                          f"(tu plan es {plan:.0f}). Si se repite, repórtalo a tu proveedor.")
+        except Exception as e:
+            print("medición nocturna:", e)
+
+    _avisar_cambios(cfg, abiertos, problemas, prueba)
+    _semanal(cfg, estado, ahora, prueba, forzar_semanal)
+    estado.update({"abiertos": problemas, "faltas": faltas})
+    datos.REPORTES.mkdir(parents=True, exist_ok=True)
+    ESTADO.write_text(json.dumps(estado, indent=1, ensure_ascii=False), encoding="utf-8")
+    resumen.update({"problemas": list(problemas.values()), "internet": "ok" if net_ok else "falla",
+                    "router": "ok" if router_ok else "falla", "ping_ms": inet.get("prom"),
+                    "equipos": len(presentes), "vigilados": f"{ok_vig}/{len([m for m in vig if m.split('@')[0] not in ignorar])}" if vig else "",
+                    "nuevos": len(nuevos)})
+    SALUD.write_text(json.dumps(resumen, indent=1, ensure_ascii=False), encoding="utf-8")
+    return resumen
+
+
 def revisar(prueba=False, forzar_nocturna=False, forzar_semanal=False):
     cfg = datos.cargar()
-    if not datos.configurado(cfg):
+    if not datos.listo(cfg):
         print("SPIDERNET aún no está configurado: abre el panel y sigue el asistente.")
         return {}
+    datos.REPORTES.mkdir(parents=True, exist_ok=True)
+    if datos.modo(cfg) == "universal":
+        estado = json.loads(ESTADO.read_text(encoding="utf-8")) if ESTADO.exists() else {}
+        return revisar_universal(cfg, estado, prueba, forzar_nocturna, forzar_semanal)
     estado = json.loads(ESTADO.read_text(encoding="utf-8")) if ESTADO.exists() else {}
     abiertos, faltas = estado.get("abiertos", {}), estado.get("faltas", {})
     ignorar = {m.upper() for m in cfg.get("ignorar", [])}
@@ -176,13 +291,7 @@ def revisar(prueba=False, forzar_nocturna=False, forzar_semanal=False):
         except Exception as e:
             print("medición nocturna:", e)
 
-    for k, txt in problemas.items():
-        if k not in abiertos:
-            avisar(cfg, "⚠️ " + txt, prueba)
-            registrar_incidente(txt, prueba)
-    for k, txt in abiertos.items():
-        if k not in problemas:
-            avisar(cfg, "✅ Resuelto: " + txt, prueba)
+    _avisar_cambios(cfg, abiertos, problemas, prueba)
     for txt in arreglos:
         avisar(cfg, "🔧 " + txt, prueba)
 
@@ -195,18 +304,13 @@ def revisar(prueba=False, forzar_nocturna=False, forzar_semanal=False):
                                f"• Equipos en la red: {len(d['clientes'])}",
                                ("Problemas: " + "; ".join(problemas.values())) if problemas else "Todo en orden ✅"]), prueba)
 
-    semana = f"{ahora.isocalendar()[0]}-S{ahora.isocalendar()[1]}"
-    if (ahora.weekday() == 0 and ahora.hour >= 8 or forzar_semanal) and estado.get("semanal") != semana:
-        avisar(cfg, reporte_semanal(cfg), prueba)
-        if not prueba:
-            estado["semanal"] = semana
-
+    _semanal(cfg, estado, ahora, prueba, forzar_semanal)
     estado.update({"abiertos": problemas, "faltas": faltas})
     if prueba:
         estado.pop("nocturna", None) if forzar_nocturna else None
     datos.REPORTES.mkdir(parents=True, exist_ok=True)
     ESTADO.write_text(json.dumps(estado, indent=1, ensure_ascii=False), encoding="utf-8")
-    resumen = {"fecha": ahora.isoformat(timespec="seconds"), "problemas": list(problemas.values()),
+    resumen = {"fecha": ahora.isoformat(timespec="seconds"), "modo": "asus", "problemas": list(problemas.values()),
                "arreglos": arreglos, "en_casa": en_casa}
     if d:
         resumen.update({"wan_ip": d.get("wanip"), "internet": d.get("net"),

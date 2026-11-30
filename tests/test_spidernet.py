@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spidernet import plataforma, reglas, router as rt  # noqa: E402
+from spidernet import plataforma, reglas, router as rt, universal  # noqa: E402
 
 NETSH_ES = """
 Hay 1 interfaz en el sistema:
@@ -80,13 +80,13 @@ class Plataforma(unittest.TestCase):
 
 
 class Router(unittest.TestCase):
-    NV = {"cfg_device_list": "<GT-AX11000_Pro>192.168.50.1>E8:9C:25:00:00:01>1<GT6>192.168.50.28>C8:7F:54:00:00:80>0",
+    NV = {"cfg_device_list": "<GT-AX11000_Pro>192.168.50.1>E8:9C:25:00:00:01>1<Nodo-Sala>192.168.50.40>C8:7F:54:00:00:80>0",
           "cfg_relist": "<C8:7F:54:00:00:80>C8:7F:54:00:00:81>C8:7F:54:00:00:88>1721545649",
           "wl0_ssid": "Casa", "wl1_ssid": "Casa-5G", "wl0.1_ssid": "Invitados", "wl0_nband": "2", "wl1_nband": "1"}
 
     def test_nodos_y_estaciones(self):
         nodos = rt.nodos_mesh(self.NV)
-        self.assertEqual(nodos["C8:7F:54:00:00:80"]["nombre"], "GT6")
+        self.assertEqual(nodos["C8:7F:54:00:00:80"]["nombre"], "Nodo-Sala")
         self.assertTrue(nodos["E8:9C:25:00:00:01"]["principal"])
         self.assertEqual(rt.estaciones_mesh(self.NV), {"C8:7F:54:00:00:81", "C8:7F:54:00:00:88"})
 
@@ -126,6 +126,140 @@ class Reglas(unittest.TestCase):
         recs, _ = reglas.recomendar(sim.nvram(), None, {}, None, [])
         for r in recs:
             self.assertNotIn("wan0_proto", r.cambios)
+
+
+REDES_MAC = """
+          Current Network Information:
+            <redacted>:
+              Channel: 40 (5GHz, 80MHz)
+          Other Local Wi-Fi Networks:
+            <redacted>:
+              PHY Mode: 802.11b/g/n
+              Channel: 6 (2GHz, 20MHz)
+              Security: WPA2 Personal
+              Signal / Noise: -61 dBm / -95 dBm
+            Vecino:
+              Channel: 149 (5GHz, 80MHz)
+              Security: None
+        awdl0:
+          Supported Channels: 1 (2GHz), 2 (2GHz)
+"""
+REDES_WIN_ES = """
+Nombre de interfaz : Wi-Fi
+Hay 2 redes visibles actualmente.
+
+SSID 1 : IZZI-55D1
+    Tipo de red             : Infraestructura
+    Autenticación           : WPA2-Personal
+    Cifrado                 : CCMP
+    BSSID 1                 : 11:22:33:44:55:66
+         Señal              : 80%
+         Tipo de radio      : 802.11ax
+         Banda              : 2,4 GHz
+         Canal              : 6
+    BSSID 2                 : 11:22:33:44:55:67
+         Señal              : 40%
+         Banda              : 5 GHz
+         Canal              : 44
+
+SSID 2 : MiCasa
+    Authentication          : WPA2-Personal
+    BSSID 1                 : aa:aa:aa:aa:aa:aa
+         Signal             : 90%
+         Channel            : 1
+"""
+ARP_MAC = """router.lan (192.168.1.1) at e8:9c:25:0:1:2 on en0 ifscope [ethernet]
+? (192.168.1.5) at 3c:84:6a:12:34:56 on en0 ifscope [ethernet]
+? (192.168.1.6) at (incomplete) on en0 ifscope [ethernet]
+? (192.168.1.255) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]
+"""
+ARP_WIN = """
+Interfaz: 192.168.1.30 --- 0x7
+  Dirección de Internet          Dirección física      Tipo
+  192.168.1.1           e8-9c-25-00-01-02     dinámico
+  192.168.1.5           3c-84-6a-12-34-56     dinámico
+  224.0.0.22            01-00-5e-00-00-16     estático
+"""
+
+
+class Universal(unittest.TestCase):
+    def test_redes_mac(self):
+        r = plataforma.parsear_redes_mac(REDES_MAC)
+        self.assertEqual([(x["canal"], x["banda"], x["senal"]) for x in r], [(6, "2.4 GHz", -61), (149, "5 GHz", None)])
+        self.assertEqual(r[1]["ssid"], "Vecino")
+
+    def test_redes_windows_mixto(self):
+        r = plataforma.parsear_redes_windows(REDES_WIN_ES)
+        self.assertEqual([(x["ssid"], x["canal"], x["banda"], x["senal"]) for x in r],
+                         [("IZZI-55D1", 6, "2.4 GHz", -60), ("IZZI-55D1", 44, "5 GHz", -80), ("MiCasa", 1, "2.4 GHz", -55)])
+
+    def test_unir_escaneos(self):
+        a = [{"canal": 6, "banda": "2.4 GHz", "senal": None}, {"canal": 1, "banda": "2.4 GHz", "senal": -50}]
+        b = [{"canal": 6, "banda": "2.4 GHz", "senal": -70}, {"canal": 6, "banda": "2.4 GHz", "senal": None}]
+        r = plataforma.unir_escaneos([a, b])
+        self.assertEqual(sorted(x["canal"] for x in r), [1, 6, 6])
+        self.assertIn(-70, [x["senal"] for x in r if x["canal"] == 6])
+
+    def test_arp(self):
+        m = plataforma.parsear_arp(ARP_MAC)
+        self.assertEqual(m["192.168.1.5"]["mac"], "3c:84:6a:12:34:56")
+        self.assertEqual(m["192.168.1.1"]["nombre"], "router.lan")
+        self.assertNotIn("192.168.1.6", m)
+        self.assertNotIn("192.168.1.255", m)
+        w = plataforma.parsear_arp(ARP_WIN)
+        self.assertEqual(set(w), {"192.168.1.1", "192.168.1.5"})
+        self.assertEqual(w["192.168.1.1"]["mac"], "e8:9c:25:00:01:02")
+
+    def test_mac_privada(self):
+        self.assertTrue(plataforma.mac_privada("8e:00:11:22:33:44"))
+        self.assertFalse(plataforma.mac_privada("3c:84:6a:12:34:56"))
+
+    def test_marcas(self):
+        self.assertEqual(universal.identificar("<title>HG8145V5</title>"), "huawei")
+        self.assertEqual(universal.identificar("location.href='/Main_Login.asp'"), "asus")
+        self.assertEqual(universal.identificar("Welcome to ZXHN F670L"), "zte")
+        self.assertEqual(universal.identificar("TP-Link Deco X20"), "tplink_deco")
+        self.assertEqual(universal.identificar("TP-LINK Archer C6"), "tplink")
+        self.assertEqual(universal.identificar("<title>Login</title>"), "")
+
+    def test_analisis_canales_ignora_mi_red(self):
+        redes = [{"ssid": "MiCasa", "canal": 1, "banda": "2.4 GHz", "senal": -40},
+                 {"ssid": "A", "canal": 6, "banda": "2.4 GHz", "senal": -50},
+                 {"ssid": "B", "canal": 11, "banda": "2.4 GHz", "senal": -80},
+                 {"ssid": "C", "canal": 36, "banda": "5 GHz", "senal": -60}]
+        a = universal.analizar_redes(redes, {"ssid": "MiCasa", "canal": 1, "banda": "2.4 GHz"})
+        self.assertEqual(a["propias_excluidas"], 1)
+        self.assertEqual(a["mejor_24"], 1)
+        self.assertEqual(a["mejor_5"], "149–161")
+
+    def test_consejos(self):
+        diag = {"wifi": {"banda": "2.4 GHz", "senal": -55, "tasa": 144, "seguridad": "WEP"},
+                "calidad": {"bajada_mbps": 90, "subida_mbps": 40, "bufferbloat_ms": 180},
+                "ping_router": {"perdida": 0}, "ping_internet": {"perdida": 0, "jitter": 2},
+                "dns": {"Proveedor": {"ips": ["192.168.1.1"] * 2, "mediana_ms": 60, "fallos": 0},
+                        "Cloudflare": {"ips": ["1.1.1.1", "1.0.0.1"], "mediana_ms": 12, "fallos": 0}}}
+        cfg = {"router_ip": "192.168.1.1", "plan_bajada_mbps": 500, "plan_subida_mbps": 100}
+        cs, _ = universal.consejos(diag, cfg, "huawei")
+        titulos = " | ".join(c["titulo"] for c in cs)
+        self.assertIn("Tu WiFi limita", titulos)
+        self.assertIn("Bufferbloat", titulos)
+        self.assertIn("seguridad débil", titulos)
+        self.assertIn("DNS más rápido: Cloudflare", titulos)
+        bb = next(c for c in cs if "Bufferbloat" in c["titulo"])
+        self.assertEqual(bb["prioridad"], "alta")
+        self.assertTrue(any("router propio" in p for p in bb["pasos"]))       # Huawei de proveedor: sin QoS
+        self.assertEqual(cs[0]["prioridad"], "alta")
+        self.assertEqual(cs[-1]["prioridad"], "baja")
+
+    def test_consejos_sin_diagnostico(self):
+        cs, notas = universal.consejos(None, {"router_ip": "192.168.1.1"}, "")
+        self.assertTrue(all(c["prioridad"] == "baja" for c in cs))
+        self.assertTrue(any("diagnóstico" in n for n in notas))
+
+    def test_ajustes_por_marca(self):
+        self.assertIsNone(universal.ajuste("huawei", "qos"))
+        self.assertIn("Forward Rules", universal.ajuste("huawei", "dmz"))
+        self.assertEqual(universal.ajuste("tenda", "wifi"), universal.GENERICO["wifi"])
 
 
 if __name__ == "__main__":

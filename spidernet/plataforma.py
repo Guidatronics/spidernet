@@ -84,7 +84,8 @@ def parsear_wifi_mac(out):
     d = {}
     for k, rx in {"phy": r"PHY Mode:\s*(\S+)", "canal": r"Channel:\s*(\d+)",
                   "banda": r"Channel:\s*\d+\s*\((\d)", "ancho": r"Channel:.*?,\s*(\d+)MHz",
-                  "senal": r"Signal / Noise:\s*(-?\d+)", "tasa": r"Transmit Rate:\s*(\d+)"}.items():
+                  "senal": r"Signal / Noise:\s*(-?\d+)", "tasa": r"Transmit Rate:\s*(\d+)",
+                  "seguridad": r"Security:\s*(.+)"}.items():
         m = re.search(rx, b)
         if m:
             d[k] = int(m.group(1)) if re.fullmatch(r"-?\d+", m.group(1)) else m.group(1)
@@ -119,6 +120,10 @@ def parsear_wifi_windows(out):
             d["tasa"] = int(float(re.sub(r"[^\d.]", "", v) or 0))
         elif k in ("band", "banda"):
             d["banda"] = v.replace(",", ".")
+        elif k in ("authentication", "autenticacion"):
+            d["seguridad"] = v
+        elif k in ("ssid",):
+            d["ssid"] = v
     if "banda" not in d and d.get("canal"):
         d["banda"] = "2.4 GHz" if d["canal"] <= 14 else "5 GHz"
     return d
@@ -179,6 +184,215 @@ def contar_dispositivos():
         if ip and mac and not mac.group(0).lower().replace("-", ":").startswith(("ff:ff:ff", "01:00:5e", "33:33")):
             ips.add(ip.group(1))
     return len(ips)
+
+
+# ───────────────────────── redes WiFi vecinas (escaneo desde ESTE equipo) ─────────────────────────
+def escanear_redes():
+    """Redes WiFi que ve esta computadora. Devuelve (redes, aviso). Cada red: ssid, canal, banda, ancho, senal, seguridad.
+    macOS oculta los nombres (<redacted>) pero da canal y a veces señal; Windows da todo."""
+    if ES_MAC:
+        # macOS devuelve solo lo que tiene en caché, distinto cada vez: dos pasadas y se combinan
+        pasadas = []
+        for _ in range(2):
+            _, out, _ = run(["system_profiler", "SPAirPortDataType"], timeout=40)
+            pasadas.append(parsear_redes_mac(out))
+        redes = unir_escaneos(pasadas)
+        return redes, "" if redes else "macOS no devolvió redes vecinas (¿WiFi apagado?)."
+    if ES_WIN:
+        _, out, err = run(["netsh", "wlan", "show", "networks", "mode=bssid"], timeout=30)
+        redes = parsear_redes_windows(out)
+        if not redes and re.search(r"ubicaci|location", _sin_acentos(out + err)):
+            return [], "Windows pide permiso de Ubicación para ver redes WiFi: Configuración → Privacidad → Ubicación → actívala."
+        return redes, "" if redes else "Windows no devolvió redes vecinas (¿WiFi apagado o equipo por cable?)."
+    return [], "El escaneo de redes solo está disponible en macOS y Windows."
+
+
+def unir_escaneos(pasadas):
+    """Combina varios escaneos sin duplicar: por cada tipo de red (canal, banda, ancho, seguridad, nombre)
+    se queda con la pasada que vio más, y con la señal más fuerte conocida."""
+    mejor = {}
+    for lista in pasadas:
+        grupos = {}
+        for r in lista:
+            grupos.setdefault((r.get("canal"), r.get("banda"), r.get("ancho"), r.get("seguridad"), r.get("ssid")), []).append(dict(r))
+        for k, g in grupos.items():
+            previo = mejor.get(k, [])
+            senales = sorted((x["senal"] for x in previo + g if x.get("senal") is not None), reverse=True)
+            elegido = g if len(g) > len(previo) else previo
+            for i, x in enumerate(elegido):
+                x["senal"] = senales[i] if i < len(senales) else None
+            mejor[k] = elegido
+    return [r for g in mejor.values() for r in g]
+
+
+def _banda_por_canal(canal, texto=""):
+    if "6" in texto and "GHz" in texto and not texto.startswith("2"):
+        return "6 GHz"
+    return "2.4 GHz" if canal <= 14 else "5 GHz"
+
+
+def parsear_redes_mac(out):
+    lineas = out.splitlines()
+    try:
+        i = next(n for n, l in enumerate(lineas) if l.strip() == "Other Local Wi-Fi Networks:")
+    except StopIteration:
+        return []
+    base = len(lineas[i]) - len(lineas[i].lstrip())
+    redes, actual = [], None
+    for l in lineas[i + 1:]:
+        if not l.strip():
+            continue
+        sangria = len(l) - len(l.lstrip())
+        if sangria <= base:
+            break
+        t = l.strip()
+        if sangria == base + 2 and t.endswith(":"):
+            actual = {"ssid": "" if t[:-1] == "<redacted>" else t[:-1], "senal": None}
+            redes.append(actual)
+            continue
+        if actual is None:
+            continue
+        m = re.match(r"Channel:\s*(\d+)\s*\(([^,)]*)(?:,\s*(\d+)MHz)?", t)
+        if m:
+            actual["canal"] = int(m.group(1))
+            actual["banda"] = {"2GHz": "2.4 GHz", "5GHz": "5 GHz", "6GHz": "6 GHz"}.get(m.group(2).strip(), _banda_por_canal(int(m.group(1))))
+            actual["ancho"] = int(m.group(3)) if m.group(3) else None
+        m = re.match(r"Signal / Noise:\s*(-?\d+)", t)
+        if m:
+            actual["senal"] = int(m.group(1))
+        m = re.match(r"Security:\s*(.+)", t)
+        if m:
+            actual["seguridad"] = m.group(1)
+    return [r for r in redes if r.get("canal")]
+
+
+def parsear_redes_windows(out):
+    """netsh wlan show networks mode=bssid (inglés o español): una entrada por cada punto de acceso (BSSID)."""
+    redes, ssid, seg, actual = [], "", "", None
+    for linea in out.splitlines():
+        m = re.match(r"^SSID\s+\d+\s*:\s*(.*)$", linea.strip())
+        if m:
+            ssid, seg, actual = m.group(1).strip(), "", None
+            continue
+        m = re.match(r"^\s*([^:]+?)\s*:\s*(.+?)\s*$", linea)
+        if not m:
+            continue
+        k, v = _sin_acentos(m.group(1)), m.group(2)
+        if k.startswith("bssid"):
+            actual = {"ssid": ssid, "seguridad": seg, "senal": None}
+            redes.append(actual)
+        elif k in ("authentication", "autenticacion"):
+            seg = v
+        elif actual is None:
+            continue
+        elif k in ("signal", "senal"):
+            actual["senal"] = round(int(re.sub(r"\D", "", v) or 0) / 2 - 100)
+        elif k in ("channel", "canal"):
+            actual["canal"] = int(re.sub(r"\D", "", v) or 0)
+        elif k in ("band", "banda"):
+            actual["banda"] = v.replace(",", ".")
+    for r in redes:
+        if r.get("canal") and "banda" not in r:
+            r["banda"] = _banda_por_canal(r["canal"])
+    return [r for r in redes if r.get("canal")]
+
+
+# ───────────────────────── equipos de la red local (sin entrar al router) ─────────────────────────
+def ip_local():
+    """IP de esta computadora en la red de casa (sin enviar nada: un socket UDP no transmite al 'conectar')."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("1.1.1.1", 53))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+def normalizar_mac(mac):
+    partes = re.split(r"[:-]", mac.strip().lower())
+    return ":".join(p.zfill(2) for p in partes) if len(partes) == 6 else ""
+
+
+def tabla_arp():
+    """{ip: {"mac", "nombre"}} de la tabla ARP (macOS incluye el nombre del equipo si lo conoce)."""
+    _, out, _ = run(["arp", "-a"], timeout=20)
+    return parsear_arp(out)
+
+
+def parsear_arp(out):
+    tabla = {}
+    for linea in out.splitlines():
+        ip = re.search(r"(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})", linea)
+        mac = re.search(r"\b([0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2}\b", linea)
+        if not (ip and mac):
+            continue
+        m = normalizar_mac(mac.group(0))
+        if not m or m.startswith(("ff:ff:ff", "01:00:5e", "33:33")):
+            continue
+        nombre = re.match(r"^\s*([^\s?(][^\s(]*)\s+\(", linea)
+        tabla[ip.group(1)] = {"mac": m, "nombre": nombre.group(1) if nombre else ""}
+    return tabla
+
+
+def despertar_subred(ip_base):
+    """Manda un paquete UDP vacío a cada IP de la red /24: obliga al sistema a preguntar (ARP) quién
+    está en cada dirección, así aparecen en la tabla ARP aunque no hayan hablado con esta computadora."""
+    prefijo = ".".join(ip_base.split(".")[:3])
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setblocking(False)
+        for vuelta in range(2):
+            for i in range(1, 255):
+                try:
+                    s.sendto(b"", (f"{prefijo}.{i}", 9))      # puerto 9 = "discard": nadie responde nada
+                except OSError:
+                    pass
+                if i % 32 == 0:
+                    time.sleep(0.02)
+            time.sleep(0.8)
+
+
+def nombres_dns(ips, limite=3.0):
+    """Nombre de cada IP por DNS inverso (el router suele conocer el nombre de sus equipos)."""
+    res = {}
+
+    def uno(ip):
+        try:
+            return ip, socket.gethostbyaddr(ip)[0]
+        except OSError:
+            return ip, ""
+    ex = ThreadPoolExecutor(16)
+    futuros = [ex.submit(uno, ip) for ip in ips]
+    fin = time.time() + limite
+    for f in futuros:
+        try:
+            ip, n = f.result(timeout=max(0.05, fin - time.time()))
+            if n and not re.fullmatch(r"[\d.]+", n):
+                res[ip] = n
+        except Exception:
+            pass
+    ex.shutdown(wait=False, cancel_futures=True)
+    return res
+
+
+def ping(ip, timeout_ms=1000):
+    """Ping del sistema (ICMP). Se considera vivo solo si hay respuesta real (TTL=), porque en Windows
+    'host inaccesible' también sale con código 0."""
+    if ES_WIN:
+        cmd = ["ping", "-n", "1", "-w", str(timeout_ms), ip]
+    elif ES_MAC:
+        cmd = ["ping", "-c", "1", "-W", str(timeout_ms), ip]
+    else:
+        cmd = ["ping", "-c", "1", "-W", str(max(1, timeout_ms // 1000)), ip]
+    _, out, _ = run(cmd, timeout=timeout_ms / 1000 + 4)
+    return bool(re.search(r"ttl[=:]", out, re.I))
+
+
+def mac_privada(mac):
+    """MAC aleatoria/privada (celulares y computadoras modernas): segundo dígito 2, 6, A o E."""
+    try:
+        return bool(int(mac[1], 16) & 2)
+    except (ValueError, IndexError):
+        return False
 
 
 # ───────────────────────── prueba de velocidad del equipo ─────────────────────────

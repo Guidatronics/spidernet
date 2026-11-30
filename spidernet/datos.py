@@ -20,6 +20,8 @@ KNOWN_HOSTS = CARPETA / "known_hosts"
 LLAVE = Path.home() / ".ssh" / "spidernet_router"
 
 POR_DEFECTO = {
+    "modo": "",                      # "asus" (completo, por SSH) o "universal" (cualquier router, sin tocarlo)
+    "marca": "",                     # marca detectada del router (modo universal)
     "router_ip": "",                 # se detecta solo (puerta de enlace)
     "ssh_user": "",                  # usuario administrador del router
     "ssh_port": 22,
@@ -32,6 +34,7 @@ POR_DEFECTO = {
     "wan_ip_esperada": "",           # opcional: si tienes DMZ en el módem, la IP del router que debe mantenerse
     "enlace_mesh": {},               # se aprende al conectar: banda y canal del enlace entre nodos AiMesh
     "ignorar": [],                   # MACs que desconectas a propósito (no avisar)
+    "avisar_nuevos": False,          # modo universal: avisar cuando se conecte un equipo nunca visto
 }
 
 
@@ -57,7 +60,17 @@ def guardar(cfg):
 
 
 def configurado(cfg):
+    """Llave SSH lista para entrar al router ASUS."""
     return bool(cfg.get("ssh_user")) and Path(cfg["ssh_key"]).exists()
+
+
+def modo(cfg):
+    """'asus', 'universal' o '' (aún no elegido). Configuraciones viejas con SSH cuentan como asus."""
+    return cfg.get("modo") or ("asus" if configurado(cfg) else "")
+
+
+def listo(cfg):
+    return modo(cfg) == "universal" or (modo(cfg) == "asus" and configurado(cfg))
 
 
 def agregar_linea(ruta: Path, dato: dict):

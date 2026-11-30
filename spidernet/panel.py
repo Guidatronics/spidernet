@@ -15,7 +15,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import datos, plataforma, reglas, router as rt, salud
+from . import datos, plataforma, reglas, router as rt, salud, universal
 
 PUERTO = int(os.environ.get("SPIDERNET_PUERTO", "8877"))
 HTML = Path(__file__).resolve().parent / "web" / "panel.html"
@@ -31,6 +31,16 @@ class Estado:
     sim = None
     monitor_on = False
     muestras: list = []
+    analisis_wifi = None
+    equipos: list = []
+
+
+def modo_actual(cfg):
+    return datos.modo(cfg) or ("asus" if Estado.simulado else "")
+
+
+def listo(cfg):
+    return Estado.simulado and bool(modo_actual(cfg)) or datos.listo(cfg)
 
 
 def router():
@@ -39,6 +49,8 @@ def router():
         if Estado.sim is None:
             Estado.sim = rt.RouterSimulado(cfg)
         return Estado.sim
+    if modo_actual(cfg) == "universal":
+        raise ConnectionError("Estás en modo universal: esta función es solo para routers ASUS (cámbialo en Configuración).")
     if not datos.configurado(cfg):
         raise ConnectionError("Primero conecta tu router en la pestaña Configuración.")
     return rt.Router(cfg)
@@ -71,8 +83,11 @@ def api(ruta, d):
 
     if ruta == "/api/estado":
         llave = Path(cfg["ssh_key"] + ".pub")
+        marca = universal.MARCAS.get(cfg.get("marca") or "", universal.DESCONOCIDA)
         return {"version": datos.VERSION, "simulado": Estado.simulado, "sistema": "Windows" if plataforma.ES_WIN else "macOS" if plataforma.ES_MAC else "otro",
-                "configurado": datos.configurado(cfg) or Estado.simulado,
+                "modo": modo_actual(cfg), "marca": cfg.get("marca", ""), "marca_nombre": marca["nombre"] if cfg.get("marca") else "",
+                "avisar_nuevos": cfg.get("avisar_nuevos", False), "vigilados": len(universal.vigilados()),
+                "configurado": listo(cfg),
                 "router_ip": cfg["router_ip"], "ssh_user": cfg["ssh_user"], "ssh_port": cfg["ssh_port"],
                 "plan_bajada_mbps": cfg["plan_bajada_mbps"], "plan_subida_mbps": cfg["plan_subida_mbps"],
                 "llave_publica": llave.read_text().strip() if llave.exists() else "",
@@ -99,6 +114,11 @@ def api(ruta, d):
             cfg["wan_ip_esperada"] = str(d["wan_ip_esperada"]).strip()
         if "avisos_escritorio" in d:
             cfg["avisos_escritorio"] = bool(d["avisos_escritorio"])
+        if "avisar_nuevos" in d:
+            cfg["avisar_nuevos"] = bool(d["avisar_nuevos"])
+        if modo_actual(cfg) == "universal" or d.get("sin_llave"):
+            datos.guardar(cfg)
+            return {"ok": True, "llave_publica": ""}
         llave = Path(cfg["ssh_key"])
         if not llave.exists():
             llave.parent.mkdir(parents=True, exist_ok=True)
@@ -122,9 +142,57 @@ def api(ruta, d):
                 "enlace": enlace, "speedtest": r.tiene_speedtest(), "wan_ip": nv.get("wan0_ipaddr", ""),
                 "doble_nat": reglas.ip_privada(nv.get("wan0_ipaddr", ""))}
 
+    if ruta == "/api/modo":
+        m = d.get("modo")
+        if m not in ("asus", "universal"):
+            return {"ok": False, "error": "Modo inválido."}
+        cfg["modo"] = m
+        det = universal.detectar_router(cfg["router_ip"], Estado.simulado)
+        cfg["marca"] = det["marca"]
+        datos.guardar(cfg)
+        return {"ok": True, "modo": m, "router": det}
+
+    if ruta == "/api/detectar":
+        ip = str(d.get("ip") or cfg["router_ip"]).strip()
+        det = universal.detectar_router(ip, Estado.simulado)
+        if d.get("guardar", True):
+            cfg["router_ip"], cfg["marca"] = ip, det["marca"]
+            datos.guardar(cfg)
+        return det
+
+    if ruta == "/api/equipos":
+        lista, nuevos = universal.descubrir(cfg, Estado.simulado)
+        Estado.equipos = lista
+        return {"equipos": lista, "nuevos": len(nuevos)}
+
+    if ruta == "/api/equipo":
+        e = universal.editar_equipo(str(d.get("clave") or d.get("mac", "")), d.get("alias"), d.get("vigilar"))
+        return {"ok": True, "equipo": e}
+
+    if ruta == "/api/wifi_vecinos":
+        if Estado.simulado:
+            redes, aviso = list(universal.SIM_REDES), ""
+            mi = {"ssid": "MiCasa", "canal": 6, "banda": "2.4 GHz", "senal": -55}
+        else:
+            redes, aviso = plataforma.escanear_redes()
+            mi = plataforma.info_wifi()
+        Estado.analisis_wifi = universal.analizar_redes(redes, mi)
+        return {"redes": redes, "analisis": Estado.analisis_wifi, "aviso": aviso, "mi_wifi": mi}
+
+    if ruta == "/api/consejos":
+        lista, notas = universal.consejos(reglas.ultimo_diagnostico(), cfg, cfg.get("marca", ""), Estado.analisis_wifi, Estado.equipos)
+        return {"consejos": lista, "notas": notas, "hay_diagnostico": reglas.ultimo_diagnostico() is not None,
+                "hay_escaneo": Estado.analisis_wifi is not None}
+
+    if ruta == "/api/velocidad_equipo":
+        res = salud.velocidad_equipo()
+        return {"resultado": res, "historial": datos.leer_lineas(rt.VELOCIDAD, 14)}
+
     if ruta == "/api/diagnostico":
         extra = None
-        if datos.configurado(cfg) and not Estado.simulado:
+        if modo_actual(cfg) == "universal":
+            extra = reglas.dns_por_router(cfg["router_ip"])
+        elif datos.configurado(cfg) and not Estado.simulado:
             try:
                 extra = reglas.dns_proveedor(router().nvram())
             except Exception:
