@@ -81,6 +81,20 @@ Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block
 | **Windows 10/11** | `SPIDERNET-x.y.z-windows.exe` | Put it in a folder you'll keep (e.g. *Documents*) and double-click. If SmartScreen appears: **More info → Run anyway**. |
 | **macOS 11+** (Apple Silicon and Intel) | `SPIDERNET-x.y.z-macos.zip` | Unzip, drag **SPIDERNET** to *Applications*, then **right-click → Open → Open** (or *System Settings → Privacy & Security → Open Anyway*). |
 
+> [!IMPORTANT]
+> **The first time you'll see a security warning. That's normal:** the program doesn't have a paid digital signature yet (Microsoft / Apple certificate), so the system doesn't recognize the author. It only happens the first time.
+>
+> **Windows** — *"Windows protected your PC"* (SmartScreen) shows up:
+> 1. Click **More info**.
+> 2. Click **Run anyway**.
+>
+> **Mac** — *"can't be opened because it is from an unidentified developer"* shows up:
+> 1. In *Applications*, **right-click** (or Control-click) **SPIDERNET** → **Open**.
+> 2. In the warning, click **Open** again.
+> 3. If there's no *Open* button: *System Settings → Privacy & Security* → scroll to SPIDERNET → **Open Anyway**.
+>
+> The executables are built automatically by GitHub Actions from this repository's public source code (`.github/workflows`), without going through anyone's computer.
+
 The program has no window of its own: it opens the panel in your browser. Keep it in the same place after turning on the 24/7 watchdog (the scheduled check points to it).
 
 **Alternative — source ZIP (needs Python 3.9+):** download `SPIDERNET-x.y.z.zip`, unzip it and double-click `instalar_mac.command` (macOS) or `instalar_windows.bat` (Windows).

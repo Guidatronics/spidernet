@@ -79,6 +79,20 @@ Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equ
 | **Windows 10/11** | `SPIDERNET-x.y.z-windows.exe` | Ponlo en una carpeta donde se vaya a quedar (por ejemplo *Documentos*) y dale doble clic. Si aparece SmartScreen: **Más información → Ejecutar de todas formas**. |
 | **macOS 11+** (Apple Silicon e Intel) | `SPIDERNET-x.y.z-macos.zip` | Descomprímelo, arrastra **SPIDERNET** a *Aplicaciones* y luego **clic derecho → Abrir → Abrir** (o *Ajustes del Sistema → Privacidad y seguridad → Abrir de todas formas*). |
 
+> [!IMPORTANT]
+> **La primera vez verás un aviso de seguridad. Es normal:** el programa todavía no tiene firma digital de pago (certificado de Microsoft / Apple), así que el sistema no reconoce al autor. Pasa solo la primera vez.
+>
+> **Windows** — aparece *«Windows protegió su PC»* (SmartScreen):
+> 1. Haz clic en **Más información**.
+> 2. Haz clic en **Ejecutar de todas formas**.
+>
+> **Mac** — aparece *«no se puede abrir porque es de un desarrollador no identificado»*:
+> 1. En *Aplicaciones*, haz **clic derecho** (o Control + clic) sobre **SPIDERNET** → **Abrir**.
+> 2. En el aviso, vuelve a pulsar **Abrir**.
+> 3. Si no aparece el botón *Abrir*: *Ajustes del Sistema → Privacidad y seguridad* → baja hasta SPIDERNET → **Abrir de todas formas**.
+>
+> Los ejecutables los arma GitHub Actions automáticamente a partir del código público de este repositorio (`.github/workflows`), sin pasar por la computadora de nadie.
+
 El programa no tiene ventana propia: abre el panel en tu navegador. No lo cambies de lugar después de activar la vigilancia 24/7 (la revisión programada apunta a él).
 
 **Alternativa: ZIP de código (necesita Python 3.9+):** descarga `SPIDERNET-x.y.z.zip`, descomprímelo y dale doble clic a `instalar_mac.command` (macOS) o `instalar_windows.bat` (Windows).
