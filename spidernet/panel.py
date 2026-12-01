@@ -482,6 +482,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             pagina = HTML.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
             pagina = pagina.replace("<!--I18N-->", "<script>" + (HTML.parent / "i18n.js").read_text(encoding="utf-8") + "</script>")
+            pagina = pagina.replace("<!--AYUDA-->", "<script>" + (HTML.parent / "ayuda.js").read_text(encoding="utf-8") + "</script>")
             return self._enviar(200, pagina.encode(), "text/html; charset=utf-8")
         if self.path == "/api/ping":
             return self._enviar(200, {"ok": True, "app": "spidernet"})

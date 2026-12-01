@@ -457,5 +457,29 @@ class Cobertura(unittest.TestCase):
         cs = cobertura.consejos(d)
         self.assertTrue(any(c.startswith("Cochera") and "Acerca" in c for c in cs))
 
+
+class Secretos(unittest.TestCase):
+    def test_respaldo_sin_contrasenas(self):
+        nv = {"wl0_wpa_psk": "clave", "http_passwd": "x", "wgs1_priv": "k", "wl0_key1": "a", "wps_device_pin": "1",
+              "wl0_chanspec": "6", "wl0_ssid": "Casa", "qos_enable": "1", "http_passwd_vacio": ""}
+        r = datos.sin_secretos(nv)
+        for k in ("wl0_wpa_psk", "http_passwd", "wgs1_priv", "wl0_key1", "wps_device_pin"):
+            self.assertEqual(r[k], "«oculto»", k)
+        self.assertEqual((r["wl0_chanspec"], r["wl0_ssid"], r["qos_enable"]), ("6", "Casa", "1"))
+
+    def test_texto_plano_viejo_se_lee_igual(self):
+        self.assertEqual(plataforma.abrir_secreto("123:ABC", "x"), "123:ABC")
+        self.assertEqual(plataforma.abrir_secreto("", "x"), "")
+        self.assertTrue(plataforma.esta_sellado("llavero:") and plataforma.esta_sellado("dpapi:AAAA"))
+        self.assertFalse(plataforma.esta_sellado("123:ABC"))
+
+    @unittest.skipUnless(plataforma.ES_WIN, "solo Windows")
+    def test_dpapi_ida_y_vuelta(self):
+        sellado = plataforma.sellar_secreto("prueba", "123456:ABC-def_ghi")
+        self.assertTrue(sellado.startswith("dpapi:"))
+        self.assertNotIn("ABC-def", sellado)
+        self.assertEqual(plataforma.abrir_secreto(sellado, "prueba"), "123456:ABC-def_ghi")
+
+
 if __name__ == "__main__":
     unittest.main()

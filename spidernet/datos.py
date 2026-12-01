@@ -5,12 +5,14 @@ Datos de cada usuario: SIEMPRE fuera de la carpeta del programa, en ~/.spidernet
 from __future__ import annotations
 
 import json
+import os
+import re
 from datetime import datetime
 from pathlib import Path
 
 from . import plataforma
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 CARPETA = Path.home() / ".spidernet"
 CONFIG = CARPETA / "config.json"
 RESPALDOS = CARPETA / "respaldos"
@@ -42,6 +44,10 @@ POR_DEFECTO = {
     "buscar_actualizaciones": True,  # preguntar a GitHub si hay versión nueva (solo avisa, no instala)
 }
 IDIOMA = "es"
+SECRETOS = ("telegram_token",)           # se guardan cifrados (Llavero de macOS / DPAPI de Windows)
+_cache_secretos = {}
+# claves del router que nunca se copian a los respaldos (contraseñas del WiFi, del router, VPN, DDNS…)
+NVRAM_SECRETA = re.compile(r"(pass|psk|secret|token|crypt|priv|_key\d*$|^key\d*$|_pin$|cert|crt$|_ca$|_tls)", re.I)
 
 
 def tr(es, en):
@@ -56,10 +62,25 @@ def ahora():
 def cargar():
     cfg = dict(POR_DEFECTO)
     if CONFIG.exists():
+        privada()                                          # carpetas creadas por versiones anteriores
         try:
             cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
         except ValueError:
             pass
+    migrar = False
+    for k in SECRETOS:
+        sellado = cfg.get(k) or ""
+        if sellado and not plataforma.esta_sellado(sellado):
+            migrar = True                                  # versión anterior: estaba en texto plano
+        elif sellado:
+            if sellado not in _cache_secretos:
+                abierto = plataforma.abrir_secreto(sellado, _cuenta(k))
+                if not abierto:
+                    continue                               # llavero no disponible ahora: se conserva tal cual
+                _cache_secretos[sellado] = abierto
+            cfg[k] = _cache_secretos[sellado]
+    if migrar:
+        guardar(cfg)
     if not cfg["router_ip"]:
         cfg["router_ip"] = plataforma.puerta_de_enlace() or "192.168.50.1"
     global IDIOMA
@@ -67,9 +88,45 @@ def cargar():
     return cfg
 
 
-def guardar(cfg):
+def _cuenta(k):
+    return f"{k}@{CARPETA}"
+
+
+def privada():
+    """Carpeta de datos solo para tu usuario (en Windows ya lo es por estar en tu perfil)."""
     CARPETA.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    if os.name != "nt":
+        os.chmod(CARPETA, 0o700)
+
+
+def escribir_privado(ruta: Path, texto: str):
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(texto, encoding="utf-8")
+    if os.name != "nt":
+        os.chmod(ruta, 0o600)
+
+
+def guardar(cfg):
+    privada()
+    disco = dict(cfg)
+    for k in SECRETOS:
+        valor = cfg.get(k) or ""
+        if plataforma.esta_sellado(valor):                 # no se pudo abrir al cargar: no tocarlo
+            disco[k] = valor
+            continue
+        sellado = next((s for s, v in _cache_secretos.items() if v == valor and valor), None)
+        if sellado is None:
+            sellado = plataforma.sellar_secreto(_cuenta(k), valor)
+            if plataforma.esta_sellado(sellado):
+                _cache_secretos.clear()
+                _cache_secretos[sellado] = valor
+        disco[k] = sellado
+    escribir_privado(CONFIG, json.dumps(disco, indent=2, ensure_ascii=False))
+
+
+def sin_secretos(nv: dict) -> dict:
+    """Copia del nvram del router sin contraseñas ni llaves, para guardarla como respaldo."""
+    return {k: ("«oculto»" if NVRAM_SECRETA.search(k) and v else v) for k, v in nv.items()}
 
 
 def configurado(cfg):

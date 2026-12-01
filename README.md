@@ -21,6 +21,10 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
 
 SPIDERNET is a hacker-terminal style web panel that runs **only on your computer**. It has two modes:
 
+> 🧭 **No networking knowledge needed.** The first time, the panel walks you through 5 steps; every result comes with a plain-words grade ("excellent: you get what you pay for", "freezes when someone downloads") and a summary of the diagnosis. Tap any **?** to learn what a number means, what's good or bad and what to do, or open the **help** tab (full glossary and FAQ).
+
+<p align="center"><img src="docs/ayuda_en.png" width="880" alt="Help tab: getting started and what each result means"></p>
+
 ### 🌐 Universal mode — any router or ISP modem
 Telmex, Totalplay, Izzi, Megacable, Comcast, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET never logs into your router: it measures everything from your computer and tells you, step by step **for your router's brand**, what to change.
 
@@ -66,6 +70,7 @@ Type hosts or IPs (optionally `Name = IP`, or `host:port` for devices that block
 | Computer | **macOS 11+** or **Windows 10/11** |
 | Router | **Universal mode:** any router or modem. **ASUS mode:** ASUS with official firmware (Asuswrt 3.0.0.4 / 3.0.0.6) or **Asuswrt-Merlin**, with SSH; AiMesh nodes supported; best on Broadcom-based models (RT-AX/GT-AX/ZenWiFi XT/ET…) |
 | Python | **Not needed** with the ready-made program (`.exe` / `.app`). Only the source ZIP needs Python 3.9+ (no extra packages) |
+| Drivers or extra software | **None.** It uses what the system already has (ping, ssh, curl, Wi-Fi). You only need a browser (Chrome, Edge, Safari or Firefox) |
 
 ## 🚀 Install
 
@@ -92,12 +97,13 @@ With the source ZIP a **SPIDERNET** shortcut is created on your desktop. Want to
 In universal mode SPIDERNET only reads (your computer's Wi-Fi, ARP table, the router's login page title) and never changes anything. In ASUS mode it changes the settings of the device your whole home depends on, so it is conservative by design:
 
 - **Nothing is applied without your confirmation**, and every recommendation explains *why* and its *risk*.
-- **Full backup** of the router configuration before every change, and **one-click undo** (History tab).
+- **Backup** of the router configuration before every change (without passwords: Wi-Fi, router and VPN secrets are never copied), and **one-click undo** (History tab).
 - **Internet (WAN) changes are protected by a watchdog that runs on the router**: if there is no internet after ~2 minutes, it rolls back by itself — even if your computer is off.
 - It **never** sets a static WAN IP (many ISP modems only give internet to IPs they hand out).
 - SSH key login only, **LAN only**. SPIDERNET never asks for or stores your router password.
 - The panel listens only on `127.0.0.1` and uses a per-session token, so websites can't send it commands.
-- Your data (config, backups, reports) lives in `~/.spidernet` on your computer — never in this folder, never uploaded anywhere. Telegram is optional and only gets the alert texts.
+- Your data (config, backups, reports) lives in `~/.spidernet` on your computer, in a folder **only your user can read** — never in this folder, never uploaded anywhere. Telegram is optional and only gets the alert texts.
+- **Your Telegram bot token is stored encrypted:** in the **macOS Keychain** or with **Windows encryption (DPAPI)**, which only your user on that computer can open. Never in plain text.
 
 ## 🔧 What it can tune (ASUS mode)
 
@@ -122,7 +128,7 @@ Linux · automatic tuning for OpenWrt · ping and outage history graphs · Teleg
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome — especially test reports with different ASUS models, ISP modems (so the brand guide gets more exact menu paths) and Windows setups. Please never paste your `~/.spidernet` files or router backups in an issue: they contain your Wi-Fi passwords.
+Issues and pull requests are welcome — especially test reports with different ASUS models, ISP modems (so the brand guide gets more exact menu paths) and Windows setups. Please never paste your `~/.spidernet` files in an issue: they contain the names and addresses of your home devices.
 
 Screenshots are generated in high resolution with `node tools/capturas.mjs` (Google Chrome headless + the panel in simulated mode with demo data).
 

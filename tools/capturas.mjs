@@ -39,6 +39,7 @@ const CAPTURAS = {
                  document.querySelectorAll("#v-inicio > .card").forEach(e => { if (!/^(MICRO|SALUD_DEL|SEGURIDAD)/.test(e["__es_data-t"] || e.dataset.t || "")) e.style.display = "none"; });
                  ${ARRIBA}`, alto: 1010 },
   cobertura: { url: ASUS, js: `ir("cobertura"); await cargarCobertura(); await espera(700); ${ARRIBA}` },
+  ayuda:     { url: UNI,  js: `ir("ayuda"); await espera(500); document.querySelector("#ay-bajada").open = true; ${ARRIBA}`, alto: 1180 },
 };
 
 // ── DevTools Protocol mínimo

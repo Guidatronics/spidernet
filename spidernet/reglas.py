@@ -269,14 +269,15 @@ def aplicar(router, nv, elegidas):
     cambios = {}
     for r in elegidas:
         cambios.update(r.cambios)
-    datos.RESPALDOS.mkdir(parents=True, exist_ok=True)
+    datos.privada()
     marca = datos.ahora()
-    (datos.RESPALDOS / f"nvram_completo_{marca}.json").write_text(json.dumps(nv, indent=1, ensure_ascii=False), encoding="utf-8")
+    # el respaldo completo es solo de referencia: va sin contraseñas (WiFi, router, VPN…)
+    datos.escribir_privado(datos.RESPALDOS / f"nvram_completo_{marca}.json", json.dumps(datos.sin_secretos(nv), indent=1, ensure_ascii=False))
     anteriores = {k: nv.get(k, "") for k in cambios}
     acciones = sorted({r.accion for r in elegidas})
-    (datos.RESPALDOS / f"cambios_{marca}.json").write_text(json.dumps(
+    datos.escribir_privado(datos.RESPALDOS / f"cambios_{marca}.json", json.dumps(
         {"fecha": marca, "anteriores": anteriores, "nuevos": cambios, "acciones": acciones,
-         "recomendaciones": [r.titulo for r in elegidas]}, indent=2, ensure_ascii=False), encoding="utf-8")
+         "recomendaciones": [r.titulo for r in elegidas]}, indent=2, ensure_ascii=False))
     router.nvram_set(cambios)
     verif = router.nvram_get(list(cambios))
     fallidos = [k for k, v in cambios.items() if verif.get(k) != str(v)]

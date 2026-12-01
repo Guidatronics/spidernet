@@ -9,6 +9,8 @@ const I18N = [
   ...(typeof I18N_EXTRA !== "undefined" ? I18N_EXTRA : []),        // textos propios de cada instalación
   // ── marco, menú y encabezado
   ["ESTADO:", "STATUS:"], ["ROUTER:", "ROUTER:"], ["PLAN:", "PLAN:"], ["// MÓDULOS", "// MODULES"],
+  ["ayuda", "help"], ["COMO_EMPEZAR", "GETTING_STARTED"], ["EN_PALABRAS_SIMPLES", "IN_PLAIN_WORDS"], ["Ayuda", "Help"],
+  ["cómo empezar, qué significa cada resultado y preguntas frecuentes · no necesitas saber de redes", "how to get started, what each result means and FAQ · no networking knowledge needed"],
   ["inicio", "home"], ["router_y_equipos", "router_and_devices"], ["red_y_equipos", "network_and_devices"], ["optimizar", "optimize"],
   ["monitor_en_vivo", "live_monitor"], ["ping_multiple", "multi_ping"], ["historial", "history"], ["configuracion", "settings"],
   ["salir", "exit"], ["CONECTADO", "CONNECTED"], ["SIN CONFIGURAR", "NOT SET UP"], ["modo simulado", "simulated mode"], ["modo real", "real mode"],

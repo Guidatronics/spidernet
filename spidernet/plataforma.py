@@ -659,14 +659,82 @@ def telegram(token, metodo, **datos):
     curl = curl_bin()
     if not (curl and token):
         return None
-    cmd = [curl, "-s", "-m", "20", f"https://api.telegram.org/bot{token}/{metodo}"]
+    cmd = [curl, "-s", "-m", "20", "-K", "-"]                 # la URL (con el token) va por stdin: no aparece en la lista de procesos
     for k, v in datos.items():
         cmd += ["--data-urlencode", f"{k}={v}"]
-    _, out, _ = run(cmd, timeout=30)
+    _, out, _ = run(cmd, timeout=30, entrada=f'url = "https://api.telegram.org/bot{token}/{metodo}"\n')
     try:
         return json.loads(out)
     except ValueError:
         return None
+
+
+# ───────────────────────── secretos cifrados ─────────────────────────
+# El token de Telegram no se guarda en texto plano: en macOS va al Llavero (Keychain) y en Windows se
+# cifra con DPAPI (solo tu usuario de Windows, en esta computadora, puede descifrarlo). En config.json
+# queda solo una marca ("llavero:") o el texto cifrado ("dpapi:…").
+LLAVERO_SERVICIO = "SPIDERNET"
+
+
+def _dpapi(dato: bytes, cifrar: bool) -> bytes:
+    import ctypes
+    from ctypes import wintypes
+
+    class BLOB(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    buf = ctypes.create_string_buffer(dato, len(dato))
+    ent, sal = BLOB(len(dato), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), BLOB()
+    crypt32 = ctypes.windll.crypt32
+    f = crypt32.CryptProtectData if cifrar else crypt32.CryptUnprotectData
+    if not f(ctypes.byref(ent), None, None, None, None, 0x01, ctypes.byref(sal)):     # 0x01 = sin ventanas
+        raise OSError("DPAPI")
+    try:
+        return ctypes.string_at(sal.pbData, sal.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.cast(sal.pbData, ctypes.c_void_p))
+
+
+def sellar_secreto(cuenta: str, valor: str) -> str:
+    """Guarda `valor` cifrado y devuelve lo que se escribe en config.json. Si el sistema no tiene dónde
+    cifrarlo (Linux sin llavero), devuelve el valor tal cual (el archivo queda solo para tu usuario)."""
+    if not valor:
+        if ES_MAC:
+            run(["security", "delete-generic-password", "-s", LLAVERO_SERVICIO, "-a", cuenta], timeout=15)
+        return ""
+    if ES_WIN:
+        try:
+            import base64
+            return "dpapi:" + base64.b64encode(_dpapi(valor.encode(), True)).decode()
+        except Exception:
+            return valor
+    if ES_MAC and not re.search(r'["\\\n]', valor + cuenta):
+        # por stdin (`security -i`), para que el secreto no aparezca en la lista de procesos
+        rc, _, _ = run(["security", "-i"], timeout=15,
+                       entrada=f'add-generic-password -U -s {LLAVERO_SERVICIO} -a "{cuenta}" -w "{valor}"\n')
+        if rc == 0 and abrir_secreto("llavero:", cuenta) == valor:
+            return "llavero:"
+    return valor
+
+
+def abrir_secreto(sellado: str, cuenta: str) -> str:
+    """Lo contrario de sellar_secreto. Un valor sin prefijo es texto plano (configuraciones viejas)."""
+    if not sellado:
+        return ""
+    if sellado == "llavero:":
+        rc, out, _ = run(["security", "find-generic-password", "-s", LLAVERO_SERVICIO, "-a", cuenta, "-w"], timeout=15)
+        return out.strip() if rc == 0 else ""
+    if sellado.startswith("dpapi:"):
+        try:
+            import base64
+            return _dpapi(base64.b64decode(sellado[6:]), False).decode()
+        except Exception:
+            return ""
+    return sellado
+
+
+def esta_sellado(valor: str) -> bool:
+    return valor == "llavero:" or (valor or "").startswith("dpapi:")
 
 
 # ───────────────────────── tarea automática (cada 10 min) ─────────────────────────

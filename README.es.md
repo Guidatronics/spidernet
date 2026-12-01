@@ -19,6 +19,10 @@ by <a href="https://github.com/Guidatronics">Guidatronics</a> — dev + automati
 
 SPIDERNET es un panel web estilo terminal que corre **solo en tu computadora**, en **español o inglés** (botón **ES | EN** arriba). Tiene dos modos:
 
+> 🧭 **No necesitas saber de redes.** La primera vez el panel te guía en 5 pasos; cada resultado viene con una calificación en palabras simples («excelente: recibes lo que pagas», «se traba cuando alguien descarga») y un resumen del diagnóstico. Toca cualquier **?** para saber qué significa un dato, qué es bueno o malo y qué hacer, o abre la pestaña **ayuda** (glosario completo y preguntas frecuentes).
+
+<p align="center"><img src="docs/ayuda_es.png" width="880" alt="Pestaña de ayuda: cómo empezar y qué significa cada resultado"></p>
+
 ### 🌐 Modo universal: cualquier router o módem
 Telmex, Totalplay, Izzi, Megacable, TP-Link, Deco, Huawei, ZTE, Netgear… SPIDERNET nunca entra a tu router: mide todo desde tu computadora y te dice, paso a paso **para la marca de tu router**, qué cambiar.
 
@@ -64,6 +68,7 @@ Escribe hosts o IPs (con nombre opcional `Nombre = IP`, o `host:puerto` para equ
 | Computadora | **macOS 11+** o **Windows 10/11** |
 | Router | **Modo universal:** cualquier router o módem. **Modo ASUS:** ASUS con firmware oficial (Asuswrt 3.0.0.4 / 3.0.0.6) o **Asuswrt-Merlin**, con SSH; compatible con nodos AiMesh; funciona mejor en modelos con chip Broadcom (RT-AX, GT-AX, ZenWiFi XT/ET…) |
 | Python | **No hace falta** con el programa listo (`.exe` / `.app`). Solo el ZIP de código necesita Python 3.9 o más nuevo (sin paquetes extra) |
+| Drivers o programas extra | **Ninguno.** Usa lo que ya trae el sistema (ping, ssh, curl, WiFi). Solo necesitas un navegador (Chrome, Edge, Safari o Firefox) |
 
 ## 🚀 Instalación
 
@@ -90,12 +95,13 @@ Con el ZIP de código se crea el acceso **SPIDERNET** en tu escritorio. ¿Quiere
 En modo universal SPIDERNET solo lee (el WiFi de tu computadora, la tabla ARP y el título de la página del router) y nunca cambia nada. En modo ASUS cambia la configuración del equipo del que depende toda tu casa, así que es conservador por diseño:
 
 - **No aplica nada sin tu confirmación**, y cada recomendación explica el *porqué* y su *riesgo*.
-- **Respaldo completo** de la configuración del router antes de cada cambio y **deshacer con un clic** (pestaña Historial).
+- **Respaldo** de la configuración del router antes de cada cambio (sin contraseñas: las del WiFi, del router y de la VPN nunca se copian) y **deshacer con un clic** (pestaña Historial).
 - **Los cambios de internet (WAN) llevan un vigilante que corre en el router**: si no hay internet en ~2 minutos, regresa solo a lo anterior, aunque tu computadora esté apagada.
 - **Nunca** pone IP fija en la WAN (muchos módems de proveedor solo dan internet a las IPs que ellos reparten).
 - Entra solo con llave SSH y **solo desde tu red local**. Nunca pide ni guarda la contraseña de tu router.
 - El panel solo escucha en `127.0.0.1` y usa un token por sesión: ninguna página web puede mandarle órdenes.
-- Tus datos (configuración, respaldos, reportes) viven en `~/.spidernet` en tu computadora: nunca en esta carpeta ni se suben a ningún lado. Telegram es opcional y solo recibe el texto de los avisos.
+- Tus datos (configuración, respaldos, reportes) viven en `~/.spidernet` en tu computadora, en una carpeta **que solo tu usuario puede leer**: nunca en esta carpeta ni se suben a ningún lado. Telegram es opcional y solo recibe el texto de los avisos.
+- **El token de tu bot de Telegram se guarda cifrado:** en el **Llavero de macOS** o con el cifrado de **Windows (DPAPI)**, que solo tu usuario en esa computadora puede abrir. Nunca en texto plano.
 
 ## 🔧 Qué puede ajustar (modo ASUS)
 
@@ -120,7 +126,7 @@ Linux · ajuste automático para OpenWrt · gráficas del historial de ping y co
 
 ## 🤝 Contribuir
 
-Issues y pull requests son bienvenidos, sobre todo pruebas con otros modelos ASUS, módems de proveedor (para que la guía por marca tenga rutas de menú más exactas) y configuraciones de Windows. Nunca pegues en un issue tus archivos de `~/.spidernet` ni respaldos del router: contienen las contraseñas de tu WiFi.
+Issues y pull requests son bienvenidos, sobre todo pruebas con otros modelos ASUS, módems de proveedor (para que la guía por marca tenga rutas de menú más exactas) y configuraciones de Windows. Nunca pegues en un issue tus archivos de `~/.spidernet`: contienen los nombres y direcciones de los equipos de tu casa.
 
 Las capturas se generan en alta resolución con `node tools/capturas.mjs` (Google Chrome sin ventana + el panel en modo simulado con datos de demostración).
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 2026-11-30
+- **Para gente sin conocimientos de redes:** guía de inicio en 5 pasos, una calificación en palabras simples debajo de cada resultado y un **resumen del diagnóstico** («recibes 94 % de lo que pagas», «se traba cuando alguien descarga, la causa es el WiFi»).
+  *Beginner friendly: 5-step getting-started guide, a plain-words grade under every result and a diagnosis summary.*
+- **Botón ? en cada resultado y tarjeta** y pestaña nueva **ayuda**: qué significa cada dato, qué es bueno o malo, qué hacer, y preguntas frecuentes (23 temas, español e inglés).
+  *A ? button on every result and card, plus a new help tab: what each number means, good/bad ranges, what to do, and FAQ.*
+- **Seguridad:** el token de Telegram se guarda cifrado (Llavero de macOS / DPAPI de Windows; las configuraciones anteriores se migran solas), la carpeta `~/.spidernet` queda solo para tu usuario y los respaldos del router ya no copian contraseñas (WiFi, router, VPN, DDNS). El token tampoco aparece en la lista de procesos al mandar avisos.
+  *Security: Telegram token encrypted at rest (macOS Keychain / Windows DPAPI, auto-migrated), private data folder, router backups without passwords.*
+
 ## 1.3.0 — 2026-11-29
 - **¿El lag es de tu WiFi o de tu proveedor?** Durante la prueba de velocidad se mide el ping a internet y a tu router: si el de tu router sube, el lag es del WiFi (y el QoS no ayuda); si no, es de la línea. El bufferbloat ahora se mide como lo sienten juegos y llamadas.
   *Is your lag Wi-Fi or provider? The diagnosis splits loaded latency into Wi-Fi vs line.*

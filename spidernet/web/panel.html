@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPIDERNET // net-ops</title>
 <!--I18N-->
+<!--AYUDA-->
 <style>
   :root{
     --bg:#030806; --panel:#071209; --line:#0f3a1d; --line2:#1c6b37;
@@ -146,6 +147,18 @@
   .ayuda{font-size:12px;margin:6px 0 0} .ayuda code,.ayuda b{color:var(--cy)}
   .spark{font-size:12px;letter-spacing:-1px;white-space:nowrap} .spark .x{color:var(--bad)}
   @media (max-width:900px){.ping-conf{grid-template-columns:1fr}}
+  /* ayuda para principiantes */
+  .card > .q{position:absolute;top:-11px;right:12px;background:var(--bg);color:var(--cy);border:1px solid var(--line2);font:700 11px var(--mono);padding:0 7px;cursor:pointer;line-height:18px}
+  .card > .q:hover,.tile .qi:hover{color:#000;background:var(--cy);border-color:var(--cy)}
+  .tile .qi{position:absolute;top:6px;right:8px;background:none;color:var(--cy);border:1px solid var(--line2);font:700 10px var(--mono);padding:0 5px;cursor:pointer;line-height:15px}
+  .tile .ver{font-size:11px;margin-top:3px} .ver.ok{color:var(--g)} .ver.warn{color:var(--warn)} .ver.bad{color:var(--bad)}
+  .q-ej{color:var(--cy);border:1px solid var(--line2);padding:0 5px}
+  .rs-t{font-size:16px;font-weight:700;margin:0 0 8px} .rs-t.ok{color:var(--g)} .rs-t.warn{color:var(--warn)} .rs-t.bad{color:var(--bad)}
+  #resumen-simple p{margin:6px 0;line-height:1.5}
+  ol.pasos{margin:6px 0 12px;padding-left:22px;line-height:1.5} ol.pasos li{margin-bottom:8px} ol.pasos li::marker{color:var(--g);font-weight:700}
+  .ay p{line-height:1.55;margin:6px 0} .ay-h{color:var(--g);font-weight:700;margin-top:12px!important} ul.ay-r{margin:4px 0;padding-left:4px;list-style:none} ul.ay-r li{margin:3px 0}
+  details.ay{border-bottom:1px solid var(--line);padding:8px 0} details.ay summary{cursor:pointer;color:var(--txt);font-weight:700}
+  details.ay summary::marker{color:var(--g)} details.ay[open] summary{color:var(--g)} details.ay > p,details.ay > ul{padding-left:18px}
   /* modo asus / universal */
   body:not(.m-uni) .solo-uni{display:none!important}
   body:not(.m-asus) .solo-asus{display:none!important}
@@ -189,6 +202,7 @@
   <button data-v="cobertura">cobertura_wifi</button>
   <button data-v="historial">historial</button>
   <button data-v="config">configuracion</button>
+  <button data-v="ayuda">ayuda</button>
   <div class="pie"><div id="modo"></div><br><button class="btn sec" style="font-size:11px;padding:5px 8px" onclick="salir()">salir</button></div>
 </nav>
 
@@ -199,7 +213,9 @@
   <p class="sub">medido desde esta computadora · diagnostica antes y después de optimizar para comparar</p>
   <div id="aviso-version"></div>
   <div id="aviso-config"></div>
+  <div class="card" id="guia-inicio" data-t="COMO_EMPEZAR" style="display:none"></div>
   <div class="grid" id="tiles"></div>
+  <div class="card" id="resumen-simple" data-t="EN_PALABRAS_SIMPLES" style="display:none"></div>
   <div class="card" data-t="DIAGNOSTICO_COMPLETO">
     <div class="fila" style="justify-content:space-between">
       <span class="mut">velocidad · latencia bajo carga · wifi · dns — tarda ≈45 s</span>
@@ -368,6 +384,13 @@
   <div class="card" data-t="CAMBIOS_APLICADOS"><div id="h-cambios"></div></div>
 </section>
 
+<section class="vista" id="v-ayuda">
+  <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ man spidernet<span class="cursor"></span></p>
+  <h2>Ayuda</h2>
+  <p class="sub">cómo empezar, qué significa cada resultado y preguntas frecuentes · no necesitas saber de redes</p>
+  <div id="ayuda-contenido"></div>
+</section>
+
 <section class="vista" id="v-config">
   <p class="prompt"><span class="u">usuario@spidernet</span>:<span class="p">~</span>$ ./configurar.sh<span class="cursor"></span></p>
   <h2>Configuración</h2>
@@ -445,6 +468,7 @@
 const TOKEN = "__TOKEN__";
 async function cambiarIdioma(l) {
   aplicarIdioma(l);
+  repintarAyuda();
   try { await post("/api/config", {idioma: LANG}); } catch (_) {}
   // lo que genera el servidor (consejos, recomendaciones) se vuelve a pedir en el idioma nuevo
   if (consejosActuales.length) cargarConsejos();
@@ -592,6 +616,7 @@ function ir(v) {
   if (v === "historial") cargarHistorial();
   if (v === "ping") cargarPing();
   if (v === "cobertura") cargarCobertura();
+  if (v === "ayuda") pintarAyuda();
   if (v === "router" && estado.modo === "universal" && !ir.equiposCargados) { ir.equiposCargados = true; cargarEquipos(); }
 }
 const UNI = () => estado.modo === "universal";
@@ -635,12 +660,13 @@ async function cargarEstado() {
   $("#b-rev").textContent = estado.revision_programada ? "desactivar" : "activar";
   $("#rev-estado").innerHTML = estado.revision_programada ? '<span class="ok">[OK] activa cada 10 min</span>' : "inactiva";
   $("#carpeta").textContent = estado.carpeta_datos;
+  pintarGuia(); ponerBotonesAyuda();
   if (!estado.configurado && !cargarEstado.yaGuiado) { cargarEstado.yaGuiado = true; ir("config"); }
 }
 
 function nota(bb) { return bb == null ? null : bb < 30 ? ["A","p-ok"] : bb < 60 ? ["B","p-ok"] : bb < 200 ? ["C","p-warn"] : ["F","p-bad"]; }
 function pintarTiles(d, primero) {
-  if (!d) { $("#tiles").innerHTML = `<div class="tile" style="grid-column:1/-1"><div class="vacio">sin mediciones todavía — ejecuta un diagnóstico</div></div>`; return; }
+  if (!d) { $("#tiles").innerHTML = `<div class="tile" style="grid-column:1/-1"><div class="vacio">sin mediciones todavía — ejecuta un diagnóstico</div></div>`; resumenSimple(null); return; }
   const n = nota(d.bufferbloat), pb = estado.plan_bajada_mbps, ps = estado.plan_subida_mbps;
   const comp = (k, mejorMayor) => { if (!primero || primero[k] == null || d[k] == null || primero.fecha === d.fecha) return "";
     const dif = d[k] - primero[k]; const bien = mejorMayor ? dif > 0 : dif < 0;
@@ -648,11 +674,12 @@ function pintarTiles(d, primero) {
   const sc = d.senal == null ? "" : d.senal > -60 ? "ok" : d.senal > -70 ? "warn" : "bad";
   const pctB = pb ? d.bajada / pb * 100 : null, pctS = ps ? d.subida / ps * 100 : null;
   $("#tiles").innerHTML = `
-    <div class="tile"><div class="k">BAJADA</div><div class="v">${fmt(d.bajada)} <small>Mbps</small></div>${pctB != null ? `<div class="barra">${barra(pctB, 12)} ${fmt(pctB)}%</div>` : ""}<div class="n">${comp("bajada", true)}</div></div>
-    <div class="tile"><div class="k">SUBIDA</div><div class="v">${fmt(d.subida)} <small>Mbps</small></div>${pctS != null ? `<div class="barra">${barra(pctS, 12)} ${fmt(pctS)}%</div>` : ""}<div class="n">${comp("subida", true)}</div></div>
-    <div class="tile"><div class="k">LATENCIA_CARGA</div><div class="v">${n ? `<span class="${n[1]}">${n[0]}</span>` : "—"} <small>+${fmt(d.bufferbloat)} ms</small></div><div class="n">${d.lag_wifi != null ? T("wifi +{w} · línea +{l} ms", {w: fmt(d.lag_wifi), l: fmt(Math.max(0, d.bufferbloat - d.lag_wifi))}) + " " : ""}${comp("bufferbloat", false)}</div></div>
-    <div class="tile"><div class="k">PING_INTERNET</div><div class="v">${fmt(d.internet_ms, 1)} <small>ms</small></div><div class="n">${comp("internet_ms", false)}</div></div>
-    <div class="tile"><div class="k">WIFI_DE_ESTE_EQUIPO</div><div class="v" style="font-size:20px">${esc(d.banda || "cable")}</div><div class="n">señal <span class="${sc}">${d.senal ?? "—"} dBm</span></div></div>`;
+    <div class="tile">${qTile("bajada")}<div class="k">BAJADA</div><div class="v">${fmt(d.bajada)} <small>Mbps</small></div>${pctB != null ? `<div class="barra">${barra(pctB, 12)} ${fmt(pctB)}%</div>` : ""}${lineaVeredicto(veredicto("vel", d.bajada, pb))}<div class="n">${comp("bajada", true)}</div></div>
+    <div class="tile">${qTile("subida")}<div class="k">SUBIDA</div><div class="v">${fmt(d.subida)} <small>Mbps</small></div>${pctS != null ? `<div class="barra">${barra(pctS, 12)} ${fmt(pctS)}%</div>` : ""}${lineaVeredicto(veredicto("vel", d.subida, ps))}<div class="n">${comp("subida", true)}</div></div>
+    <div class="tile">${qTile("latencia_carga")}<div class="k">LATENCIA_CARGA</div><div class="v">${n ? `<span class="${n[1]}">${n[0]}</span>` : "—"} <small>+${fmt(d.bufferbloat)} ms</small></div>${lineaVeredicto(veredicto("lag", d.bufferbloat))}<div class="n">${d.lag_wifi != null ? T("wifi +{w} · línea +{l} ms", {w: fmt(d.lag_wifi), l: fmt(Math.max(0, d.bufferbloat - d.lag_wifi))}) + " " : ""}${comp("bufferbloat", false)}</div></div>
+    <div class="tile">${qTile("ping")}<div class="k">PING_INTERNET</div><div class="v">${fmt(d.internet_ms, 1)} <small>ms</small></div>${lineaVeredicto(veredicto("ping", d.internet_ms))}<div class="n">${comp("internet_ms", false)}</div></div>
+    <div class="tile">${qTile("senal")}<div class="k">WIFI_DE_ESTE_EQUIPO</div><div class="v" style="font-size:20px">${esc(d.banda || "cable")}</div>${lineaVeredicto(d.senal == null ? null : veredicto("senal", d.senal))}<div class="n">señal <span class="${sc}">${d.senal ?? "—"} dBm</span></div></div>`;
+  resumenSimple(d);
 }
 
 async function diagnosticar() {
@@ -660,6 +687,7 @@ async function diagnosticar() {
     log("ejecutando diagnóstico (~45 s) · evita usar mucho internet mientras tanto");
     const r = await post("/api/diagnostico");
     estado.historial_diag = r.historial;
+    pintarGuia();
     pintarTiles(r.historial[r.historial.length - 1], r.historial.length > 1 ? r.historial[0] : null);
     const dns = Object.entries(r.diag.dns || {}).sort((a, b) => (a[1].mediana_ms ?? 1e9) - (b[1].mediana_ms ?? 1e9));
     $("#c-dns").style.display = dns.length ? "" : "none";
